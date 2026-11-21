@@ -1,0 +1,42 @@
+.floating {
+  top: 0;
+  width: 100%;
+  padding-block: 12px;
+  background: #f4f9fff2;
+  backdrop-filter: blur(12px);
+}
+
+.floating > div {
+  width: min(calc(100% - 2 * var(--landing-gutter, 20px)), var(--landing-content-width, 1760px));
+}
+
+.leftGroup { display: flex; align-items: center; gap: clamp(20px, 2.5vw, 40px); min-width: 0; }
+.logo { display: block; width: 132px; height: auto; object-fit: contain; }
+.floating .sectionLink { border-radius: 999px; color: #3d5273; font-weight: 500; white-space: nowrap; }
+.floating .sectionLink:hover { color: #173da6; background: #e7f0ff; }
+.floating .sectionLink[aria-current] { color: #183eaa; background: #dfeaff; }
+
+.floating .primary {
+  border-radius: 999px;
+  background: #1946cb;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.floating .primary:hover { background: #1239b2; }
+
+.floating .signIn {
+  border-radius: 999px;
+  border-color: #c6d6ed;
+  color: #163972;
+  background: #ffffffb3;
+}
+
+.floating .signIn:hover { background: #e8f1ff; border-color: #9ab8e5; }
+
+@media (min-width: 360px) { .logo { width: 150px; } }
+@media (min-width: 640px) {
+  .floating { padding-block: 16px; }
+  .logo { width: 180px; }
+}
+@media (min-width: 1024px) { .logo { width: 210px; } }

@@ -4,12 +4,14 @@ import { cn } from "cn"
 import { ArrowRight, Menu } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type MouseEvent } from "react"
 
 import { Logo as LandingLogo } from "@/components/shared/logo"
 import { buttonVariants } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { pressMotion } from "@/lib/motion"
+
+import styles from "./landing-nav.module.css"
 
 // Section links on the landing page (smooth-scrolled, see globals.css). "/#…" so they
 // also lead back to the landing page from other public pages. School Guides live in
@@ -26,6 +28,20 @@ const GUEST_LINKS = [
   { href: "/login", label: "Sign in" },
   { href: "/signup", label: "Create account" },
 ]
+
+function SharkBrand({ preload = false }: { preload?: boolean }) {
+  return (
+    <Image
+      src="/assets/logo2.png"
+      width={2172}
+      height={724}
+      alt="CECT Agent"
+      sizes="(min-width: 1024px) 210px, (min-width: 640px) 180px, (min-width: 360px) 150px, 132px"
+      preload={preload}
+      className={styles.logo}
+    />
+  )
+}
 
 /**
  * The landing-page section the reader is on, or null (hero, or another page).
@@ -75,68 +91,68 @@ export function LandingNav({ account, floating = false }: { account: { homeHref:
   const pendingSection = useRef<string | null>(null)
   const headerRef = useRef<HTMLElement>(null)
   const currentSection = useCurrentSection(headerRef)
-  const menuLinks = account ? [{ href: account.homeHref, label: "Open CECT Agent" }] : GUEST_LINKS
+  const sectionLinks = floating ? [{ href: "/", label: "Home" }, ...LINKS] : LINKS
+  const menuLinks = account ? [{ href: account.homeHref, label: "Open CECT Agent" }] : GUEST_LINKS.map((link) => (
+    floating && link.href === "/signup" ? { ...link, label: "Sign up" } : link
+  ))
+
+  function goHome(event: MouseEvent<HTMLAnchorElement>) {
+    if (location.pathname !== "/") return
+    event.preventDefault()
+    if (location.hash) history.pushState(null, "", "/")
+    window.scrollTo({ top: 0 })
+  }
+
+  const desktopLinks = (
+    <nav aria-label="Main" className={cn("hidden items-center", floating ? "gap-1 lg:flex" : "gap-1 md:mr-3 md:flex")}>
+      {sectionLinks.map((link) => (
+        <a
+          key={link.href}
+          href={link.href}
+          onClick={link.href === "/" ? goHome : undefined}
+          aria-current={link.href === "/" ? (currentSection === null ? "page" : undefined) : (currentSection === link.href.slice(2) ? "true" : undefined)}
+          className={cn(
+            "relative cursor-pointer px-3 py-2 text-sm transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none",
+            floating ? styles.sectionLink : "rounded-md text-muted-foreground hover:text-foreground aria-[current=true]:text-foreground after:absolute after:inset-x-3 after:bottom-1 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-200 after:ease-out hover:after:scale-x-100 aria-[current=true]:after:scale-x-100 motion-reduce:after:transition-none",
+          )}
+        >
+          {link.label}
+        </a>
+      ))}
+    </nav>
+  )
 
   return (
     <header ref={headerRef} className={cn(
       "sticky z-30",
-      floating
-        ? "top-3 mx-auto mt-3 mb-3 w-[calc(100%-1.5rem)] max-w-6xl sm:top-4 sm:mt-4 sm:mb-4 sm:w-[calc(100%-3rem)]"
-        : "top-0 border-b bg-background",
+      floating ? styles.floating : "top-0 border-b bg-background",
     )}>
       <div className={cn(
         "mx-auto flex items-center justify-between",
         floating
-          ? "h-16 gap-1.5 rounded-2xl border border-primary/10 bg-white/95 px-2.5 shadow-[0_4px_20px_-6px_oklch(0.24_0.07_264/0.16)] min-[360px]:gap-2 min-[360px]:px-3 sm:h-18 sm:gap-4 sm:px-5"
+          ? "h-16 gap-2 sm:h-18 sm:gap-4"
           : "h-16 max-w-6xl gap-3 px-4 sm:gap-4 sm:px-6",
       )}>
-        <Link
-          href="/"
-          aria-label="CECT Agent home"
-          onClick={(event) => {
-            // Already on the landing page: glide back to the hero (smooth via globals.css) instead of re-navigating.
-            if (location.pathname !== "/") return
-            event.preventDefault()
-            if (location.hash) history.pushState(null, "", "/")
-            window.scrollTo({ top: 0 })
-          }}
-          className="shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          {floating ? (
-            <Image
-              src="/assets/newlogo.png"
-              width={2172}
-              height={724}
-              alt="CECT Agent"
-              sizes="(min-width: 640px) 168px, (min-width: 360px) 144px, 120px"
-              preload
-              className="h-10 w-30 object-contain min-[360px]:h-12 min-[360px]:w-36 sm:h-14 sm:w-42"
-            />
-          ) : (
-            <LandingLogo sizes="(min-width: 360px) 144px, 120px" className="h-10 w-auto min-[360px]:h-12" priority />
-          )}
-        </Link>
+        <div className={floating ? styles.leftGroup : "contents"}>
+          <Link
+            href="/"
+            aria-label="CECT Agent home"
+            onClick={goHome}
+            className="shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            {floating ? (
+              <SharkBrand preload />
+            ) : (
+              <LandingLogo sizes="(min-width: 360px) 144px, 120px" className="h-10 w-auto min-[360px]:h-12" priority />
+            )}
+          </Link>
+          {floating && desktopLinks}
+        </div>
 
-        <div className="flex items-center gap-1 sm:gap-2">
-          <nav aria-label="Main" className={cn("hidden items-center", floating ? "gap-2 lg:mr-5 lg:flex" : "gap-1 md:mr-3 md:flex")}>
-            {LINKS.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                aria-current={currentSection === l.href.slice(2) ? "true" : undefined}
-                className={cn(
-                  "relative cursor-pointer rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none",
-                  floating ? "font-medium hover:text-primary aria-[current=true]:text-primary" : "hover:text-foreground aria-[current=true]:text-foreground",
-                  // Thin underline that draws in from the left on hover and stays under the current section.
-                  "after:absolute after:inset-x-3 after:bottom-1 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-200 after:ease-out hover:after:scale-x-100 aria-[current=true]:after:scale-x-100 motion-reduce:after:transition-none",
-                )}
-              >
-                {l.label}
-              </a>
-            ))}
-          </nav>
+        <div className={cn("flex shrink-0 items-center gap-1 sm:gap-2", floating && "ml-auto")}>
+          {!floating && desktopLinks}
           {account ? (
             // Short label on phones so the header never overflows at 360px.
-            <Link href={account.homeHref} className={cn(buttonVariants({ size: "lg" }), floating ? "h-10 gap-2 rounded-xl px-2.5 text-xs font-semibold transition-colors duration-200 hover:bg-primary/90 min-[360px]:text-sm sm:h-11 sm:px-4 motion-reduce:transition-none" : "px-3 sm:px-4")}>
+            <Link href={account.homeHref} className={cn(buttonVariants({ size: "lg" }), floating && styles.primary, floating ? "h-10 gap-2 rounded-xl px-2.5 text-xs font-semibold transition-colors duration-200 hover:bg-primary/90 min-[360px]:text-sm sm:h-11 sm:px-4 motion-reduce:transition-none" : "px-3 sm:px-4")}>
               <span className="sm:hidden">Open app</span>
               <span className="hidden sm:inline">Open CECT Agent</span>
               {floating && <ArrowRight className="size-4" aria-hidden="true" />}
@@ -150,13 +166,14 @@ export function LandingNav({ account, floating = false }: { account: { homeHref:
                   // The theme border token is too faint on the white header; use a visible blue-gray edge.
                   "hidden border-primary/30 bg-white px-4 text-foreground hover:border-primary/45 hover:bg-accent hover:text-foreground sm:inline-flex",
                   floating && "h-11 rounded-xl",
+                  floating && styles.signIn,
                   pressMotion,
                 )}
               >
                 Sign in
               </Link>
-              <Link href="/signup" className={cn(buttonVariants({ size: "lg" }), floating ? "h-10 rounded-xl px-2.5 text-xs font-semibold hover:bg-primary/90 min-[360px]:text-sm sm:h-11 sm:px-4" : "px-3 sm:px-4", pressMotion)}>
-                Create account
+              <Link href="/signup" className={cn(buttonVariants({ size: "lg" }), floating && styles.primary, floating ? "h-10 rounded-xl px-2.5 text-xs font-semibold hover:bg-primary/90 min-[360px]:text-sm sm:h-11 sm:px-4" : "px-3 sm:px-4", pressMotion)}>
+                {floating ? "Sign up" : "Create account"}
               </Link>
             </>
           )}
@@ -167,6 +184,11 @@ export function LandingNav({ account, floating = false }: { account: { homeHref:
               const id = pendingSection.current
               pendingSection.current = null
               if (isOpen || !id) return
+              if (id === "home") {
+                history.pushState(null, "", "/")
+                window.scrollTo({ top: 0 })
+                return
+              }
               history.pushState(null, "", `#${id}`)
               document.getElementById(id)?.scrollIntoView()
             }}
@@ -177,27 +199,30 @@ export function LandingNav({ account, floating = false }: { account: { homeHref:
             <SheetContent side="right" className="w-72 max-w-[calc(100vw-2rem)] gap-0 p-0">
               <SheetTitle className="border-b px-5 py-4">
                 {floating ? (
-                  <Image src="/assets/newlogo.png" width={2172} height={724} alt="CECT Agent" sizes="144px" className="h-12 w-36 object-contain" />
+                  <SharkBrand />
                 ) : (
                   <LandingLogo sizes="144px" className="h-12 w-auto" />
                 )}
                 <span className="sr-only">Menu</span>
               </SheetTitle>
               <nav aria-label="Main" className="flex flex-col p-3">
-                {[...LINKS, ...menuLinks].map((l) => (
+                {[...sectionLinks, ...menuLinks].map((l) => (
                   <a
                     key={l.href}
                     href={l.href}
-                    aria-current={currentSection === l.href.slice(2) ? "true" : undefined}
+                    aria-current={l.href === "/" ? (currentSection === null ? "page" : undefined) : (currentSection === l.href.slice(2) ? "true" : undefined)}
                     onClick={(event) => {
                       // Same-page section: wait for the menu to close, then scroll there.
-                      if (l.href.startsWith("/#") && location.pathname === "/") {
+                      if (l.href === "/" && location.pathname === "/") {
+                        event.preventDefault()
+                        pendingSection.current = "home"
+                      } else if (l.href.startsWith("/#") && location.pathname === "/") {
                         event.preventDefault()
                         pendingSection.current = l.href.slice(2)
                       }
                       setOpen(false)
                     }}
-                    className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=true]:bg-muted aria-[current=true]:text-primary"
+                    className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=true]:bg-muted aria-[current=true]:text-primary aria-[current=page]:bg-accent aria-[current=page]:text-primary"
                   >
                     {l.label}
                   </a>

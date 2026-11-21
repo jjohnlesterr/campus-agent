@@ -25,6 +25,7 @@ function load(relative, mocks) {
 const h = React.createElement
 const passthrough = ({ children }) => h(React.Fragment, null, children)
 const { LandingNav } = load('components/landing/landing-nav.tsx', {
+  './landing-nav.module.css': { default: {} },
   'next/link': { default: ({ href, children, className }) => h('a', { href, className }, children) },
   '@/components/shared/logo': { Logo: () => null },
   '@/components/ui/button': { buttonVariants: () => 'btn' },
@@ -34,8 +35,8 @@ const { LandingNav } = load('components/landing/landing-nav.tsx', {
 })
 
 /** Header links as "label → href" (desktop label; the phone-only short label is dropped). */
-function links(account) {
-  const html = renderToStaticMarkup(h(LandingNav, { account }))
+function links(account, floating = false) {
+  const html = renderToStaticMarkup(h(LandingNav, { account, floating }))
   return [...html.matchAll(/<a href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(([, href, inner]) => {
     const label = inner.replace(/<span class="sm:hidden">.*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim()
     return `${label} → ${href}`
@@ -52,6 +53,18 @@ test('guests see Sign in and Create account', () => {
   assert.ok(guest.includes('Sign in → /login'))
   assert.ok(guest.includes('Create account → /signup'))
   assert.ok(!guest.some((l) => l.startsWith('Open CECT Agent')))
+})
+
+test('landing navigation has one active Home link, the shark logo, and Sign up', () => {
+  const html = renderToStaticMarkup(h(LandingNav, { account: null, floating: true }))
+  const guest = links(null, true)
+  assert.equal(guest.filter((link) => link === 'Home → /').length, 1)
+  assert.ok(guest.includes('Sign in → /login'))
+  assert.ok(guest.includes('Sign up → /signup'))
+  assert.match(html, /href="\/" aria-current="page"/)
+  assert.match(html, /logo2\.png/)
+  assert.doesNotMatch(html, /logo3\.png|newlogo\.png/)
+  assert.doesNotMatch(html, /<span[^>]*>CECT<\/span><span[^>]*>Agent<\/span>/)
 })
 
 test('public links are How It Works, Sources and About, all sections of the landing page', () => {

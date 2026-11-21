@@ -1,0 +1,8 @@
+.page {
+  /* Match How It Works: max-w-6xl (72rem), px-4, then sm:px-6.
+     Consumers use the inner content width, with the section padding subtracted. */
+  --landing-gutter: 16px;
+  --landing-content-width: calc(72rem - 2 * var(--landing-gutter));
+}
+
+@media (min-width: 640px) { .page { --landing-gutter: 24px; } }

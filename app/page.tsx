@@ -1,4 +1,4 @@
-import { ListChecks, MapPin, ShieldCheck } from "lucide-react"
+import { ListChecks, MapPin, ShieldCheck, Video } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 
@@ -6,10 +6,13 @@ import { ExampleAnswer } from "@/components/landing/example-answer"
 import { LandingNav } from "@/components/landing/landing-nav"
 import { LandingFooter } from "@/components/landing/landing-footer"
 import { PublicAsk } from "@/components/landing/public-ask"
+import { SharkHero } from "@/components/landing/shark-hero"
 import { HowItWorksSteps } from "@/components/shared/how-it-works-steps"
 import { getCurrentProfile, homePathFor } from "@/lib/auth"
 import { getBranding } from "@/lib/branding"
 import { readGuestQuota, remainingQuestions } from "@/lib/guest-quota"
+
+import landingLayout from "@/components/landing/landing-layout.module.css"
 
 // Questions incoming freshmen and visitors ask first.
 const SUGGESTIONS = [
@@ -39,18 +42,20 @@ export default async function LandingPage() {
   const remaining = profile ? null : remainingQuestions(quota)
 
   return (
-    <div className="landing-page flex flex-1 flex-col bg-[linear-gradient(to_bottom,var(--canvas)_0_100svh,var(--background)_100svh)] [--landing-header-space:88px] sm:[--landing-header-space:104px] [&>footer]:bg-white">
+    <div className={`${landingLayout.page} landing-page flex flex-1 flex-col bg-[linear-gradient(to_bottom,var(--canvas)_0_100svh,var(--background)_100svh)] [--landing-header-space:88px] sm:[--landing-header-space:104px] [&>footer]:bg-white`}>
       <LandingNav floating account={profile ? { homeHref: homePathFor(profile.role) } : null} />
 
       <main className="flex-1">
+        <SharkHero openHref={profile ? homePathFor(profile.role) : "#ask-cect"} />
+
         {/* Hero: centered headline and the public ask box */}
-        <section className="flex min-h-[calc(100svh-var(--landing-header-space))] flex-col justify-center border-b bg-[var(--canvas)]">
+        <section id="ask-cect" className="scroll-mt-28 flex min-h-[calc(100svh-var(--landing-header-space))] flex-col justify-center border-b bg-[var(--canvas)]">
           <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 py-8 text-center sm:px-6 sm:py-10">
             <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">For freshmen and visitors</p>
-            <h1 className="mt-4 text-4xl leading-[1.1] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem]">
+            <h2 className="mt-4 text-4xl leading-[1.1] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem]">
               <span className="text-foreground">Got Questions?</span>{" "}
               <span className="text-primary sm:block">Ask CECT Agent.</span>
-            </h1>
+            </h2>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
               Your AI-powered campus companion, making university information easier to find, understand, and explore.
             </p>
@@ -68,6 +73,16 @@ export default async function LandingPage() {
                 to save your conversations.
               </p>
             ) : null}
+          </div>
+        </section>
+
+        <section id="demo" aria-labelledby="demo-title" className="scroll-mt-28 border-b bg-white">
+          <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
+            <h2 id="demo-title" className="text-3xl font-semibold tracking-tight text-foreground">Product Demo</h2>
+            <div className="mt-8 flex aspect-video flex-col items-center justify-center gap-4 rounded-2xl border border-blue-200/70 bg-[linear-gradient(135deg,#f4f8ff,#e8f2ff)] px-6">
+              <Video className="size-9 text-blue-700" strokeWidth={1.5} aria-hidden="true" />
+              <p className="text-base text-[#28518b]">Demo video coming soon.</p>
+            </div>
           </div>
         </section>
 
