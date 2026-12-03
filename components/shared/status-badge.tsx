@@ -5,6 +5,7 @@ const STYLES: Record<string, string> = {
   draft: "border-border bg-muted text-muted-foreground",
   cancelled: "border-destructive/30 bg-destructive/8 text-destructive",
   archived: "border-border bg-muted text-muted-foreground",
+  pending: "border-[var(--attention-border,#e9d6a8)] bg-[var(--attention-surface,#fbf6e8)] text-[var(--attention,#8a5a00)]",
 }
 
 /** `status` picks the colour; `label` overrides the text (defaults to the status). */

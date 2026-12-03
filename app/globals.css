@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-heading: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-ink-muted: var(--ink-muted);
@@ -51,62 +51,49 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Campus Agent: cool neutrals + one academic blue. Light theme only for the MVP. */
+/* WupAgent: cream canvas, white surfaces, forest-green actions and near-black green type.
+   One palette for the whole app (sign-in, student app and, via app/admin/admin.css, the
+   admin console). The public pages fine-tune it under .landing-page below. Light theme
+   only for the MVP. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.22 0.025 262);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.025 262);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.025 262);
-  --primary: oklch(0.45 0.13 258);
-  --primary-foreground: oklch(0.99 0.004 255);
-  --secondary: oklch(0.965 0.008 255);
-  --secondary-foreground: oklch(0.26 0.04 260);
-  --muted: oklch(0.97 0.005 255);
-  --muted-foreground: oklch(0.5 0.022 260);
-  --accent: oklch(0.955 0.018 255);
-  --accent-foreground: oklch(0.32 0.09 258);
+  --canvas: #f4f6ed;
+  --brand-green: #006838;
+  --background: #ffffff;
+  --foreground: #142019;
+  --card: #ffffff;
+  --card-foreground: #142019;
+  --popover: #ffffff;
+  --popover-foreground: #142019;
+  --primary: #03452b;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2e6;
+  --secondary-foreground: #142019;
+  --muted: #eef2e6;
+  --muted-foreground: #667067;
+  --accent: #dfebd4;
+  --accent-foreground: #03452b;
   --destructive: oklch(0.55 0.2 27);
-  --border: oklch(0.915 0.009 255);
-  --input: oklch(0.88 0.012 255);
-  --ring: oklch(0.6 0.12 258);
-  --chart-1: oklch(0.45 0.13 258);
-  --chart-2: oklch(0.6 0.1 258);
-  --chart-3: oklch(0.72 0.06 258);
-  --chart-4: oklch(0.5 0.022 260);
-  --chart-5: oklch(0.3 0.04 260);
+  --border: #d5ded2;
+  --input: #c7d2c3;
+  --ring: #006838;
+  --chart-1: #03452b;
+  --chart-2: #006838;
+  --chart-3: #6f9a7c;
+  --chart-4: #667067;
+  --chart-5: #142019;
   --radius: 0.5rem;
-  --sidebar: oklch(0.982 0.004 255);
-  --sidebar-foreground: oklch(0.26 0.03 262);
-  --sidebar-primary: oklch(0.45 0.13 258);
-  --sidebar-primary-foreground: oklch(0.99 0.004 255);
-  --sidebar-accent: oklch(0.945 0.016 255);
-  --sidebar-accent-foreground: oklch(0.3 0.08 258);
-  --sidebar-border: oklch(0.915 0.009 255);
-  --sidebar-ring: oklch(0.6 0.12 258);
-  /* Deep navy for the admin console chrome */
-  --ink: oklch(0.25 0.055 262);
-  --ink-foreground: oklch(0.96 0.01 255);
-  --ink-muted: oklch(0.76 0.03 258);
-}
-
-/* Public landing, sign-in and student app: white / light sky-blue canvas, deep navy
-   type and the Campus Agent blue from the logo. Applies only while those are mounted
-   (the admin console sets the same palette in app/admin/admin.css). */
-:root:has(.landing-page),
-:root:has(.auth-page),
-:root:has(.student-shell) {
-  --canvas: oklch(0.975 0.012 238);
-  --foreground: oklch(0.24 0.07 264);
-  --primary: oklch(0.52 0.19 258);
-  --primary-foreground: oklch(0.99 0.005 255);
-  --muted-foreground: oklch(0.49 0.035 256);
-  --accent: oklch(0.948 0.028 250);
-  --accent-foreground: oklch(0.42 0.16 258);
-  --border: oklch(0.912 0.012 250);
-  --input: oklch(0.87 0.016 250);
-  --ring: oklch(0.6 0.16 256);
+  --sidebar: #fbfcf8;
+  --sidebar-foreground: #142019;
+  --sidebar-primary: #03452b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dfebd4;
+  --sidebar-accent-foreground: #03452b;
+  --sidebar-border: #d5ded2;
+  --sidebar-ring: #006838;
+  /* Headline ink for the admin console */
+  --ink: #142019;
+  --ink-foreground: #f4f6ed;
+  --ink-muted: #c5d8cb;
 }
 
 .dark {
@@ -153,11 +140,11 @@
   html {
     @apply font-sans;
     caret-color: var(--primary);
-    scrollbar-color: oklch(0.82 0.015 255) transparent;
+    scrollbar-color: #c7d2c3 transparent;
     -webkit-font-smoothing: antialiased;
   }
   ::selection {
-    background: oklch(0.88 0.06 258);
+    background: #dfebd4;
     color: var(--foreground);
   }
   h1,
@@ -170,25 +157,182 @@
   }
 }
 
-/* The one authored motion: the landing example answer assembles step by step. */
-@keyframes answer-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+
+/* Public WupAgent pages (landing page and public guides): cream canvas, white surfaces,
+   forest-green actions and Geist type. Set on :root so the mobile menu, which portals
+   out of .landing-page, matches. */
+:root:has(.landing-page) {
+  --canvas: #f4f6ed;
+  --accent-soft: #e9f0df;
+  --brand-green: #006838;
+  --background: #ffffff;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --foreground: #142019;
+  --card-foreground: #142019;
+  --popover-foreground: #142019;
+  --primary: #03452b;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2e6;
+  --secondary-foreground: #142019;
+  --muted: #eef2e6;
+  --muted-foreground: #56635b;
+  --accent: #dfebd4;
+  --accent-foreground: #03452b;
+  --border: #dde4d4;
+  --input: #cfd8c5;
+  --ring: #006838;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root:has(.landing-page) ::selection {
+  background: #dfebd4;
+}
+
+/* Landing hero waves (components/landing/hero-waves.tsx). Decorative only: they sit behind
+   the hero content, take no pointer events and stay inside the hero box. */
+.hero-waves {
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.hero-waves svg {
+  position: absolute;
+  bottom: 0;
+  display: block;
+  overflow: visible;
+}
+
+.hero-waves-floor {
+  left: 0;
+  width: 100%;
+  height: min(14vh, 120px);
+}
+
+/* Each corner keeps its 900:520 shape. Width is capped by the viewport height too, so on
+   short, wide screens the bands never climb into the headline or chat. */
+.hero-waves-corner {
+  width: min(86vw, 560px);
+  aspect-ratio: 900 / 520;
+  opacity: 0.8;
+}
+
+.hero-waves-left {
+  left: 0;
+}
+
+.hero-waves-right {
+  right: 0;
+}
+
+@media (min-width: 640px) {
+  .hero-waves-corner {
+    width: min(58vw, 1040px, 85dvh);
+    opacity: 1;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .answer-step {
-    animation: answer-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
-    animation-delay: calc(var(--step, 0) * 120ms + 200ms);
+/* Small phones: one corner is enough room; keep the left band low and quiet. */
+@media (max-width: 479px) {
+  .hero-waves-corner {
+    width: 92vw;
+    opacity: 0.6;
+  }
+
+  .hero-waves-right {
+    width: 70vw;
   }
 }
-/* Landing-page nav links (How It Works, Sources, About) glide to their section.
-   Sections clear the sticky header with scroll-mt-20. Next.js turns this off during
-   route changes (data-scroll-behavior on <html>), so only in-page jumps animate. */
-@media (prefers-reduced-motion: no-preference) {
-  :root:has(.landing-page) {
-    scroll-behavior: smooth;
+
+.hero-wave {
+  transform-box: view-box;
+  transform-origin: 50% 100%;
+  will-change: transform;
+  animation: hero-wave-drift 22s ease-in-out infinite alternate;
+}
+
+.hero-waves-left .hero-wave {
+  transform-origin: 0% 100%;
+}
+
+.hero-waves-right .hero-wave {
+  transform-origin: 100% 100%;
+}
+
+.hero-wave-1 {
+  animation-duration: 26s;
+}
+
+.hero-wave-2 {
+  animation-duration: 21s;
+  animation-delay: -6s;
+}
+
+.hero-wave-3 {
+  animation-duration: 17s;
+  animation-delay: -11s;
+}
+
+.hero-wave-4 {
+  animation-duration: 14s;
+  animation-delay: -4s;
+}
+
+.hero-waves-right .hero-wave {
+  animation-direction: alternate-reverse;
+}
+
+.hero-wave-floor {
+  animation-name: hero-wave-floor;
+  animation-duration: 30s;
+}
+
+@keyframes hero-wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  50% {
+    transform: translate3d(14px, 6px, 0) scale(1.02, 0.97);
+  }
+  100% {
+    transform: translate3d(-10px, -4px, 0) scale(0.99, 1.03);
+  }
+}
+
+@keyframes hero-wave-floor {
+  from {
+    transform: translate3d(-24px, 0, 0);
+  }
+  to {
+    transform: translate3d(24px, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-wave {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+/* Public footer: wave layers drift left by one wave period, then loop seamlessly. */
+@keyframes footer-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.footer-drift {
+  animation: footer-drift 100s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-drift {
+    animation: none;
   }
 }
