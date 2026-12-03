@@ -61,6 +61,8 @@ const search = load('lib/rag/search.ts', {
 })
 const agent = load('lib/ai/campus-agent.ts', {
   'server-only': {},
+  '@/lib/academic-year': load('lib/academic-year.ts'),
+  '@/lib/rag/academic-calendar': { academicCalendarPassages: async () => [] },
   '@/lib/ai/answer-types': load('lib/ai/answer-types.ts'),
   '@/lib/ai/anthropic': { CLAUDE_MODEL: 'test-model', getAnthropic: () => ({ messages: { parse: async (request) => fakeClaude(request) } }) },
   '@/lib/ai/guardrail': load('lib/ai/guardrail.ts', withLocation),

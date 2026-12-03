@@ -26,12 +26,14 @@ const ADOBO = { sectionId: 'a', documentTitle: 'Adobong Manok Recipe', pageNumbe
 const BULLYING = { sectionId: 'b', documentTitle: 'WUP Handbook -Section 3', pageNumber: null, sectionTitle: 'Anti-Bullying Act (RA 10627)', content: 'Bullying is any severe or repeated use of…', rank: 0.4, sourceLabel: 'WUP Handbook -Section 3' }
 
 /** answerQuestion with retrieval and Claude replaced: `passages` are what search returns, `reply` is Claude's structured output. */
-function setup({ passages = [], updates = [], reply = null, overrides = {} } = {}) {
+function setup({ passages = [], calendarPassages = [], updates = [], reply = null, overrides = {} } = {}) {
   const searches = []
   const claudeCalls = []
   const stub = {}
   const agent = load('lib/ai/campus-agent.ts', {
     'server-only': stub,
+    '@/lib/academic-year': load('lib/academic-year.ts'),
+    '@/lib/rag/academic-calendar': { academicCalendarPassages: async () => calendarPassages },
     '@/lib/ai/answer-types': load('lib/ai/answer-types.ts'),
     '@/lib/ai/anthropic': {
       CLAUDE_MODEL: 'test-model',
@@ -59,6 +61,27 @@ function setup({ passages = [], updates = [], reply = null, overrides = {} } = {
 }
 
 const reply = (fields) => ({ coverage: 'partial', summary: '', steps: [], requirements: [], details: '', gaps: '', source_ids: [], ...fields })
+
+test('schedule answers use only calendar chunks with year/semester citations, never legacy sections', async () => {
+  const calendar = { sectionId: 'calendar-1', documentTitle: 'Academic Calendar 2026-2027', pageNumber: null, sectionTitle: 'First Semester / August 2026', content: 'Academic Year 2026-2027\nFirst Semester / August 2026\nAugust 12: Last day of registration', rank: 1, sourceLabel: 'Academic Calendar 2026-2027 — First Semester / August 2026' }
+  const { ask, searches, claudeCalls } = setup({ passages: [BULLYING], calendarPassages: [calendar], reply: reply({ coverage: 'full', summary: 'The last day of registration is August 12, 2026, for the first semester.', source_ids: [1] }) })
+  const answer = await ask('When is the last day of registration?')
+  assert.equal(answer.status, 'answered')
+  assert.match(answer.summary, /August 12, 2026/)
+  assert.equal(answer.sources[0].label, calendar.sourceLabel)
+  assert.equal(searches.length, 0)
+  assert.equal(answer.link, undefined)
+  assert.doesNotMatch(claudeCalls[0].messages[0].content, /Anti-Bullying/)
+  assert.match(claudeCalls[0].system, /multiple semesters/)
+})
+test('missing calendar dates never fall back to legacy calendar or announcements', async () => {
+  const { ask, searches, claudeCalls } = setup({ passages: [BULLYING] })
+  const answer = await ask('When are our midterm examinations?')
+  assert.equal(answer.status, 'not_found')
+  assert.equal(searches.length, 0)
+  assert.equal(claudeCalls.length, 0)
+  assert.deepEqual(answer.sources, [])
+})
 
 test('an off-topic keyword does not hide Published knowledge whose title the question names', async () => {
   const { ask, searches, claudeCalls } = setup({

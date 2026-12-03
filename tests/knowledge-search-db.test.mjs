@@ -143,7 +143,7 @@ test('manual entries (no source) are searched exactly as before', async () => {
 })
 
 test('the rollback restores the previous search exactly (no source-title matches), with the same contract', async () => {
-  const rolledBack = await migratedDb()
+  const rolledBack = await migratedDb({ until: '20261130120000_academic_year.sql' })
   const reference = await migratedDb({ until: SOURCE_TITLES })
   try {
     await rolledBack.exec(fs.readFileSync(ROLLBACK, 'utf8'))
@@ -152,6 +152,11 @@ test('the rollback restores the previous search exactly (no source-title matches
     assert.equal(await definition(rolledBack), await definition(reference))
     // Re-applying the migration after a rollback works (idempotent create or replace).
     await applyMigration(rolledBack, SOURCE_TITLES)
+    // Restore later migrations too: Academic Year adds the verified legacy-calendar exclusion.
+    // As in migratedDb(), PGlite cannot validate unused pgvector operators.
+    await rolledBack.exec('set check_function_bodies = off;')
+    try { await applyMigration(rolledBack, '20261130120000_academic_year.sql') }
+    finally { await rolledBack.exec('set check_function_bodies = on;') }
     assert.equal(await definition(rolledBack), await definition(db))
   } finally {
     await rolledBack.close()

@@ -14,6 +14,18 @@ export type Database = {
   }
   public: {
     Tables: {
+      academic_years: {
+        Row: import("../academic-year").AcademicYear
+        Insert: Partial<import("../academic-year").AcademicYear> & { label: string }
+        Update: Partial<import("../academic-year").AcademicYear>
+        Relationships: []
+      }
+      academic_calendar_chunks: {
+        Row: { id: string; academic_year_id: string; content: string; section: string; embedding: string | null; search_vector: string }
+        Insert: { academic_year_id: string; content: string; section: string; embedding?: string | null }
+        Update: { content?: string; section?: string; embedding?: string | null }
+        Relationships: []
+      }
       announcements: {
         Row: {
           category: string | null
@@ -699,6 +711,7 @@ export type Database = {
       }
       knowledge_collections: {
         Row: {
+          calendar_retrieval_retired: boolean
           created_at: string
           created_by: string | null
           description: string | null
@@ -707,6 +720,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          calendar_retrieval_retired?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -715,6 +729,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          calendar_retrieval_retired?: boolean
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -1096,6 +1111,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      retire_calendar_collection: { Args: { collection_uuid: string }; Returns: undefined }
+      save_academic_calendar: { Args: { year_id: string; expected_revision: number; original_text: string; publish: boolean; chunks: Json }; Returns: undefined }
+      set_active_academic_year: { Args: { year_id: string }; Returns: undefined }
+      search_academic_calendar: { Args: { query_text: string; requested_year?: string | null; query_vector?: string | null }; Returns: { chunk_id: string; label: string; section: string; content: string; rank: number }[] }
       search_knowledge: {
         Args: { match_count?: number; query_text: string }
         Returns: {

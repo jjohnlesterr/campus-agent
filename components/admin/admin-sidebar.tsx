@@ -1,6 +1,6 @@
 "use client"
 
-import { Building2, LayoutDashboard, Library, LogOut, Map as MapIcon, Megaphone, PanelLeftClose, PanelLeftOpen, Settings, Users, X } from "lucide-react"
+import { Building2, CalendarDays, LayoutDashboard, Library, LogOut, Map as MapIcon, PanelLeftClose, PanelLeftOpen, Settings, Users, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "cn"
@@ -21,7 +21,7 @@ const NAV_GROUPS: { id: string; label: string; items: NavItem[] }[] = [
       { href: "/admin/departments", label: "Departments", icon: Building2 },
       // The old /admin/locations URL redirects here.
       { href: "/admin/campus-map", label: "Campus Map", icon: MapIcon, also: ["/admin/locations"] },
-      { href: "/admin/announcements", label: "Announcements", icon: Megaphone },
+      { href: "/admin/academic-year", label: "Academic Year", icon: CalendarDays },
     ],
   },
   {

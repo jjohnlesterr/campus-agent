@@ -193,9 +193,10 @@ test('the migration preserves existing data and leaves retrieval untouched', () 
   assert.doesNotMatch(migration, /parent_id/i, 'collections are one level only')
   assert.match(migration, /on delete restrict/)
   assert.match(migration, /add column collection_id uuid references public\.knowledge_collections/)
-  // Campus Agent search does not filter by collection.
+  // Generic application searches do not scope ordinary knowledge to a collection.
+  // The later Academic Year migration deliberately excludes verified legacy calendars.
   for (const file of ['lib/rag/search.ts', 'lib/ai/campus-agent.ts']) {
-    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /collection/i, file)
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /\.(?:eq|in)\(["']collection_id["']/, file)
   }
 })
 

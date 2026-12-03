@@ -17,7 +17,7 @@ const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg",
  * module only — it never becomes a Knowledge Library source — and changing it never
  * touches buildings, offices or the legend.
  */
-export function CampusMapImageControls({ hasMap }: { hasMap: boolean }) {
+export function CampusMapImageControls({ hasMap, calendar }: { hasMap: boolean; calendar?: { folder: string; save: typeof setCampusMapImage; remove: typeof removeCampusMapImage; discard: typeof discardCampusMapUpload } }) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const [pending, startTransition] = useTransition()
@@ -28,31 +28,31 @@ export function CampusMapImageControls({ hasMap }: { hasMap: boolean }) {
     if (inputRef.current) inputRef.current.value = ""
     if (!file) return
     const ext = TYPES[file.type]
-    if (!ext) return setMessage({ error: true, text: "Choose a PNG, JPG or WebP image of the campus map." })
-    if (file.size === 0 || file.size > MAX_MAP_BYTES) return setMessage({ error: true, text: "The map image must be under 15 MB." })
+    if (!ext) return setMessage({ error: true, text: calendar ? "Choose a PNG, JPG or WebP calendar image." : "Choose a PNG, JPG or WebP image of the campus map." })
+    if (file.size === 0 || file.size > MAX_MAP_BYTES) return setMessage({ error: true, text: calendar ? "The calendar image must be under 15 MB." : "The map image must be under 15 MB." })
     setMessage(null)
     startTransition(async () => {
-      const filePath = `campus-map/${crypto.randomUUID()}.${ext}`
+      const filePath = `${calendar?.folder ?? "campus-map"}/${crypto.randomUUID()}.${ext}`
       try {
         const { error } = await createClient().storage.from("documents").upload(filePath, file, { contentType: file.type === "image/jpg" ? "image/jpeg" : file.type, upsert: false })
         if (error) return setMessage({ error: true, text: "The image could not be uploaded. Please try again." })
-        const result = await setCampusMapImage({ filePath, fileSize: file.size })
+        const result = await (calendar?.save ?? setCampusMapImage)({ filePath, fileSize: file.size })
         if (!result.ok) return setMessage({ error: true, text: result.error })
-        setMessage({ error: false, text: hasMap ? "Map replaced. Buildings, offices and the legend are unchanged." : "Map uploaded." })
+        setMessage({ error: false, text: calendar ? "Calendar image saved." : hasMap ? "Map replaced. Buildings, offices and the legend are unchanged." : "Map uploaded." })
         router.refresh()
       } catch {
-        await discardCampusMapUpload(filePath).catch(() => {})
-        setMessage({ error: true, text: "The upload could not be completed. The current map is unchanged." })
+        await (calendar?.discard ?? discardCampusMapUpload)(filePath).catch(() => {})
+        setMessage({ error: true, text: calendar ? "The upload could not be completed. Please retry." : "The upload could not be completed. The current map is unchanged." })
       }
     })
   }
 
   function remove() {
     startTransition(async () => {
-      const result = await removeCampusMapImage()
+      const result = await (calendar?.remove ?? removeCampusMapImage)()
       setConfirmRemove(false)
       if (!result.ok) return setMessage({ error: true, text: result.error })
-      setMessage({ error: false, text: "Map image removed. Buildings, offices and the legend are unchanged." })
+      setMessage({ error: false, text: calendar ? "Calendar image removed." : "Map image removed. Buildings, offices and the legend are unchanged." })
       router.refresh()
     })
   }
@@ -62,12 +62,12 @@ export function CampusMapImageControls({ hasMap }: { hasMap: boolean }) {
       <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => upload(e.target.files?.[0])} />
       <Button variant={hasMap ? "outline" : "default"} size={hasMap ? "default" : "lg"} disabled={pending} onClick={() => inputRef.current?.click()}>
         {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : hasMap ? <FileUp aria-hidden="true" /> : <Upload aria-hidden="true" />}
-        {pending ? "Saving…" : hasMap ? "Replace map" : "Upload map"}
+        {pending ? "Saving…" : hasMap ? calendar ? "Replace image" : "Replace map" : calendar ? "Upload image" : "Upload map"}
       </Button>
       {hasMap && (
         <Button variant="ghost" disabled={pending} onClick={() => setConfirmRemove(true)}>
           <Trash2 aria-hidden="true" />
-          Remove map
+          {calendar ? "Remove image" : "Remove map"}
         </Button>
       )}
       {message && <p role={message.error ? "alert" : "status"} className={`basis-full text-sm ${message.error ? "text-destructive" : "text-muted-foreground"}`}>{message.text}</p>}
@@ -75,14 +75,14 @@ export function CampusMapImageControls({ hasMap }: { hasMap: boolean }) {
       <Dialog open={confirmRemove} onOpenChange={(open) => { if (!pending) setConfirmRemove(open) }}>
         <DialogContent className="sm:max-w-md" showCloseButton={!pending}>
           <DialogHeader>
-            <DialogTitle>Remove the campus map image?</DialogTitle>
+            <DialogTitle>{calendar ? "Remove the calendar image?" : "Remove the campus map image?"}</DialogTitle>
             <DialogDescription>
-              Only the picture is removed. Buildings, offices and the legend stay, and CECT Agent keeps answering location questions from them.
+              {calendar ? "Only the image is removed. The calendar text and searchable knowledge stay available." : "Only the picture is removed. Buildings, offices and the legend stay, and CECT Agent keeps answering location questions from them."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" size="lg" disabled={pending} onClick={() => setConfirmRemove(false)}>Cancel</Button>
-            <Button variant="destructive" size="lg" disabled={pending} onClick={remove}>{pending ? "Removing…" : "Remove map"}</Button>
+            <Button variant="destructive" size="lg" disabled={pending} onClick={remove}>{pending ? "Removing…" : calendar ? "Remove image" : "Remove map"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

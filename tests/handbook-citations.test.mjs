@@ -21,6 +21,8 @@ function load(relative, mocks = {}) {
 const stub = {}
 const { handbookAnswer, NO_SOURCE_MESSAGE } = load('lib/ai/campus-agent.ts', {
   'server-only': stub,
+  '@/lib/academic-year': load('lib/academic-year.ts'),
+  '@/lib/rag/academic-calendar': stub,
   '@anthropic-ai/sdk': stub,
   '@anthropic-ai/sdk/helpers/zod': stub,
   '@/lib/ai/answer-types': load('lib/ai/answer-types.ts'),
