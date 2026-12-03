@@ -223,6 +223,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          pinned_at: string | null
           title: string
           updated_at: string
           user_id: string
@@ -230,6 +231,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          pinned_at?: string | null
           title?: string
           updated_at?: string
           user_id: string
@@ -237,6 +239,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          pinned_at?: string | null
           title?: string
           updated_at?: string
           user_id?: string
@@ -1041,6 +1044,28 @@ export type Database = {
           },
         ]
       }
+      student_verifications: {
+        Row: {
+          user_id: string
+          school_email: string | null
+          student_id: string | null
+          status: Database["public"]["Enums"]["verification_status"]
+          rejection_reason: string | null
+          submitted_at: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          verified_at: string | null
+          expires_at: string | null
+          updated_at: string
+        }
+        // Written only through request_student_verification() / review_student_verification().
+        Insert: { user_id: string; school_email?: string | null; student_id?: string | null; status?: Database["public"]["Enums"]["verification_status"] }
+        Update: { [_ in never]: never }
+        Relationships: [
+          { foreignKeyName: "student_verifications_user_id_fkey"; columns: ["user_id"]; isOneToOne: true; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "student_verifications_reviewed_by_fkey"; columns: ["reviewed_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
       system_settings: {
         Row: {
           assistant_name: string
@@ -1111,6 +1136,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      request_student_verification: {
+        Args: { p_school_email: string | null; p_student_id: string | null }
+        Returns: Database["public"]["Tables"]["student_verifications"]["Row"]
+      }
+      review_student_verification: {
+        Args: { p_user_id: string; p_decision: Database["public"]["Enums"]["verification_status"]; p_reason?: string | null; p_expires_at?: string | null }
+        Returns: Database["public"]["Tables"]["student_verifications"]["Row"]
+      }
       retire_calendar_collection: { Args: { collection_uuid: string }; Returns: undefined }
       save_academic_calendar: { Args: { year_id: string; expected_revision: number; original_text: string; publish: boolean; chunks: Json }; Returns: undefined }
       set_active_academic_year: { Args: { year_id: string }; Returns: undefined }
@@ -1207,6 +1240,7 @@ export type Database = {
       message_role: "user" | "assistant"
       publish_status: "draft" | "published" | "archived"
       user_type: "freshman" | "visitor"
+      verification_status: "pending" | "verified" | "rejected" | "revoked"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1374,6 +1408,7 @@ export const Constants = {
       message_role: ["user", "assistant"],
       publish_status: ["draft", "published", "archived"],
       user_type: ["freshman", "visitor"],
+      verification_status: ["pending", "verified", "rejected", "revoked"],
     },
   },
 } as const
