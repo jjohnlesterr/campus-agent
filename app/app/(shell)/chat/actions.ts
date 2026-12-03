@@ -9,6 +9,7 @@ import type { AskResult } from "@/lib/ai/chat-types"
 import { requireProfile } from "@/lib/auth"
 import { toChatMessage } from "@/lib/chat"
 import { createClient } from "@/lib/supabase/server"
+import { isMissingSchema } from "@/lib/verification-format"
 
 const askSchema = z.object({
   conversationId: z.uuid().nullable(),
@@ -107,6 +108,68 @@ export async function deleteConversation(conversationId: string): Promise<{ ok: 
   if (error) {
     console.error("deleteConversation failed", error.code, error.message)
     return { ok: false, error: "This conversation could not be deleted. Please try again." }
+  }
+
+  revalidatePath("/app", "layout") // refresh Recent conversations
+  return { ok: true }
+}
+
+const titleSchema = z.string().trim().min(1, "Enter a title.").max(80, "Keep the title under 80 characters.")
+
+/**
+ * Renames one of the signed-in user's conversations. Ownership is enforced by the user_id
+ * filter and by RLS. Renaming does not move it up Recent conversations (see the
+ * conversations updated_at trigger).
+ */
+export async function renameConversation(
+  conversationId: string,
+  title: string,
+): Promise<{ ok: true; title: string } | { ok: false; error: string }> {
+  const profile = await requireProfile()
+  if (!z.uuid().safeParse(conversationId).success) return { ok: false, error: "This conversation could not be renamed." }
+  const parsed = titleSchema.safeParse(title.replace(/\s+/g, " "))
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Enter a title." }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("conversations")
+    .update({ title: parsed.data })
+    .eq("id", conversationId)
+    .eq("user_id", profile.id)
+    .select("id")
+    .maybeSingle()
+  if (error || !data) {
+    if (error) console.error("renameConversation failed", error.code, error.message)
+    return { ok: false, error: "This conversation could not be renamed. Please try again." }
+  }
+
+  revalidatePath("/app", "layout") // refresh Recent conversations and the open chat's title
+  return { ok: true, title: parsed.data }
+}
+
+/**
+ * Pins or unpins one of the signed-in user's conversations (pinned ones are listed first).
+ * Ownership is enforced by the user_id filter and by RLS.
+ */
+export async function setConversationPinned(
+  conversationId: string,
+  pinned: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const profile = await requireProfile()
+  if (!z.uuid().safeParse(conversationId).success || typeof pinned !== "boolean") return { ok: false, error: "This conversation could not be updated." }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("conversations")
+    .update({ pinned_at: pinned ? new Date().toISOString() : null })
+    .eq("id", conversationId)
+    .eq("user_id", profile.id)
+    .select("id")
+    .maybeSingle()
+  if (error || !data) {
+    if (isMissingSchema(error)) return { ok: false, error: "Pinning isn't available yet." }
+    if (error) console.error("setConversationPinned failed", error.code, error.message)
+    return { ok: false, error: "This conversation could not be updated. Please try again." }
   }
 
   revalidatePath("/app", "layout") // refresh Recent conversations

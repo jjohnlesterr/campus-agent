@@ -12,8 +12,8 @@ import { CONVERSATION_DELETED_EVENT, type ChatMessage } from "@/lib/ai/chat-type
 
 const ANSWER_PARTS = [
   { icon: ListChecks, label: "Steps and requirements" },
-  { icon: Building2, label: "Responsible office, when the handbook names one" },
-  { icon: FileText, label: "The handbook page it came from" },
+  { icon: Building2, label: "Responsible office, when identified" },
+  { icon: FileText, label: "Relevant information sources" },
 ]
 
 export function ChatView({
@@ -72,7 +72,7 @@ export function ChatView({
       }
       return true
     } catch {
-      setError("CECT Agent could not complete this request right now. Please try again.")
+      setError("WupAgent could not complete this request right now. Please try again.")
       return false
     } finally {
       setPendingQuestion(null)
@@ -106,10 +106,10 @@ export function ChatView({
           </div>
           {error && <ErrorNote message={error} />}
           <div className="mt-12 border-t pt-6">
-            <p className="text-sm font-medium">Every answer is built to show</p>
-            <ul className="mt-3 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
+            <p className="text-center text-sm font-medium">Every answer is built to show</p>
+            <ul className="mt-4 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3 sm:gap-4">
               {ANSWER_PARTS.map(({ icon: Icon, label }) => (
-                <li key={label} className="flex items-start gap-2">
+                <li key={label} className="flex items-start justify-center gap-2">
                   <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                   {label}
                 </li>
