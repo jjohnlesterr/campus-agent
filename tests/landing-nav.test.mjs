@@ -25,9 +25,12 @@ function load(relative, mocks) {
 const h = React.createElement
 const passthrough = ({ children }) => h(React.Fragment, null, children)
 const { LandingNav } = load('components/landing/landing-nav.tsx', {
-  'next/link': { default: ({ href, children, className }) => h('a', { href, className }, children) },
-  '@/components/shared/logo': { Logo: () => null },
-  '@/components/ui/button': { buttonVariants: () => 'btn' },
+  'next/link': { default: ({ href, children, className, 'aria-current': current }) => h('a', { href, className, 'aria-current': current }, children) },
+  'next/navigation': { usePathname: () => '/' },
+  '@/components/landing/brand': {
+    ...load('components/landing/brand.tsx', { 'next/image': { default: () => null }, '@/lib/product': load('lib/product.ts') }),
+    WupAgentLogo: () => null,
+  },
   '@/lib/motion': { pressMotion: '' },
   // Render only the header bar, not the mobile menu sheet.
   '@/components/ui/sheet': { Sheet: () => null, SheetContent: passthrough, SheetTitle: passthrough, SheetTrigger: passthrough },
@@ -44,41 +47,64 @@ function links(account) {
 
 test('on phones the signed-in button uses a short label so the header fits at 360px', () => {
   const html = renderToStaticMarkup(h(LandingNav, { account: { homeHref: '/app' } }))
-  assert.match(html, /<span class="sm:hidden">Open app<\/span><span class="hidden sm:inline">Open CECT Agent<\/span>/)
+  assert.match(html, /<span class="sm:hidden">Open app<\/span><span class="hidden sm:inline">Open WupAgent<\/span>/)
 })
 
-test('guests see Sign in and Create account', () => {
+test('guests see Log in and Sign up', () => {
   const guest = links(null)
-  assert.ok(guest.includes('Sign in → /login'))
-  assert.ok(guest.includes('Create account → /signup'))
-  assert.ok(!guest.some((l) => l.startsWith('Open CECT Agent')))
+  assert.ok(guest.includes('Log in → /login'))
+  assert.ok(guest.includes('Sign up → /signup'))
+  assert.ok(!guest.some((l) => l.startsWith('Open WupAgent')))
 })
 
-test('public links are How It Works, Sources and About, all sections of the landing page', () => {
+test('public links are Home, About, Departments, Campus Map and Academic Calendar, each its own page', () => {
   for (const account of [null, { homeHref: '/app' }]) {
     const all = links(account)
-    for (const l of ['How It Works → /#how-it-works', 'Sources → /#sources', 'About → /#about']) assert.ok(all.includes(l), l)
-    assert.ok(!all.some((l) => l.startsWith('Campus Map')))
-    // No public link leads into the signed-in app (which would redirect guests to Sign in).
-    assert.ok(!all.some((l) => /^(How It Works|Sources|About|Guides) → \/(app|guides)/.test(l)), all.join(', '))
+    for (const l of ['Home → /', 'About → /about', 'Departments → /departments', 'Campus Map → /campus-map', 'Academic Calendar → /academic-calendar']) assert.ok(all.includes(l), l)
+    // Separate pages, not sections of the landing page.
+    assert.ok(!all.some((l) => l.includes('#')), all.join(', '))
+    // No public link leads into the signed-in app (which would redirect guests to Log in).
+    assert.ok(!all.some((l) => /^(Home|About|Departments|Campus Map|Academic Calendar) → \/(app|admin)/.test(l)), all.join(', '))
   }
 })
 
-test('signed-in users see Open CECT Agent instead of the sign-in actions', () => {
+test('the current page is marked in the header', () => {
+  const html = renderToStaticMarkup(h(LandingNav, { account: null }))
+  const marked = [...html.matchAll(/<a href="([^"]+)"[^>]*aria-current="page"/g)].map(([, href]) => href)
+  assert.deepEqual(marked, ['/'])
+})
+
+test('signed-in users see Open WupAgent instead of the sign-in actions', () => {
   const user = links({ homeHref: '/app' })
-  assert.ok(user.includes('Open CECT Agent → /app'))
+  assert.ok(user.includes('Open WupAgent → /app'))
   assert.ok(!user.some((l) => /profile/i.test(l)))
-  assert.ok(!user.some((l) => l.startsWith('Sign in') || l.startsWith('Create account')))
+  assert.ok(!user.some((l) => l.startsWith('Log in') || l.startsWith('Sign up')))
 })
 
 test('a signed-in admin opens /admin', () => {
   const admin = links({ homeHref: '/admin' })
-  assert.ok(admin.includes('Open CECT Agent → /admin'))
-  assert.ok(!admin.some((l) => l.startsWith('Profile') || l.startsWith('Sign in') || l.startsWith('Create account')))
+  assert.ok(admin.includes('Open WupAgent → /admin'))
+  assert.ok(!admin.some((l) => l.startsWith('Profile') || l.startsWith('Log in') || l.startsWith('Sign up')))
 })
 
 test('no admin sign-up or admin login option is exposed', () => {
   for (const account of [null, { homeHref: '/app' }]) {
     assert.ok(!links(account).some((l) => /admin/i.test(l.split(' → ')[0])))
   }
+})
+
+test('Departments stays marked on a department page, and Home only on the home page', () => {
+  const { LandingNav: NavOnDepartment } = load('components/landing/landing-nav.tsx', {
+    'next/link': { default: ({ href, children, className, 'aria-current': current }) => h('a', { href, className, 'aria-current': current }, children) },
+    'next/navigation': { usePathname: () => '/departments/0b7c2f0e-1111-4c4c-8888-123456789abc' },
+    '@/components/landing/brand': {
+      ...load('components/landing/brand.tsx', { 'next/image': { default: () => null }, '@/lib/product': load('lib/product.ts') }),
+      WupAgentLogo: () => null,
+    },
+    '@/lib/motion': { pressMotion: '' },
+    '@/components/ui/sheet': { Sheet: () => null, SheetContent: passthrough, SheetTitle: passthrough, SheetTrigger: passthrough },
+  })
+  const html = renderToStaticMarkup(h(NavOnDepartment, { account: null }))
+  const marked = [...html.matchAll(/<a href="([^"]+)"[^>]*aria-current="page"/g)].map(([, href]) => href)
+  assert.deepEqual(marked, ['/departments'])
 })
