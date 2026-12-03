@@ -1,21 +1,30 @@
 import Image from "next/image"
 import { cn } from "cn"
 
-// public/assets/newlogo.png is a 2172×724 lockup: CECT seal with graduation cap + "CECT Agent".
-const SRC = "/assets/newlogo.png"
-const WIDTH = 2172
-const HEIGHT = 724
-// public/assets/newlogo-mark.png is the seal and cap alone, cut from the same artwork (256×256).
-const MARK_SRC = "/assets/newlogo-mark.png"
+import { WupAgentLogo } from "@/components/landing/brand"
 
-/** Full logo. Size it by height (e.g. "h-10 w-auto"); object-contain keeps the aspect ratio. `sizes` is its rendered width. */
-export function Logo({ className = "h-10 w-auto", priority = false, alt = "CECT Agent", sizes = "168px" }: { className?: string; priority?: boolean; alt?: string; sizes?: string }) {
-  return <Image src={SRC} width={WIDTH} height={HEIGHT} alt={alt} priority={priority} sizes={sizes} className={cn("object-contain", className)} />
+// public/assets/wupagent-mark.png is the dot-matrix rider on a transparent background (416×286).
+const MARK_SRC = "/assets/wupagent-mark.png"
+const MARK_RATIO = 286 / 416
+
+/**
+ * Full logo: the rider mark beside the WupAgent wordmark (the same lockup as the public
+ * header). `className` sizes and places the box; the lockup is centered in it vertically.
+ * The wordmark is real text, so the logo needs no alt text.
+ */
+export function Logo({ className, priority = false }: { className?: string; priority?: boolean }) {
+  return (
+    <span className={cn("inline-flex items-center", className)}>
+      <WupAgentLogo preload={priority} />
+    </span>
+  )
 }
 
-/** The seal and cap alone, for tight spaces (collapsed sidebars, chat avatars). `size` is its width and height in pixels. */
+/** The rider alone, centered in a `size`×`size` box, for tight spaces (collapsed sidebars, chat avatars). */
 export function LogoMark({ size = 32, className, priority = false }: { size?: number; className?: string; priority?: boolean }) {
   return (
-    <Image src={MARK_SRC} width={size} height={size} alt="" aria-hidden="true" priority={priority} className={cn("block shrink-0 object-contain", className)} />
+    <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center", className)} style={{ width: size, height: size }}>
+      <Image src={MARK_SRC} width={size} height={Math.round(size * MARK_RATIO)} alt="" preload={priority} className="block h-auto w-full" />
+    </span>
   )
 }
