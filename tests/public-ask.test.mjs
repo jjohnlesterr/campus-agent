@@ -33,10 +33,10 @@ const { PublicAsk } = load('components/landing/public-ask.tsx', {
 })
 const suggestions = [
   'How do I apply for admission?',
-  'What programs does CECT offer?',
+  'What programs does WU-P offer?',
   'What are the freshman requirements?',
   'Where is the Registrar?',
-  'Are there any new university announcements?',
+  'When does enrollment start?',
 ]
 
 for (const remaining of [3, 1, 0, null]) {
@@ -67,3 +67,15 @@ for (const remaining of [3, 1, 0, null]) {
     }
   })
 }
+
+test('the landing chat offers three icon suggestions and a WU-P placeholder', () => {
+  const html = renderToStaticMarkup(h(PublicAsk, { initialRemaining: 3 }))
+  assert.match(html, /placeholder="Ask anything about WU-P\.\.\."/)
+  const chips = [...html.matchAll(/<button type="button"[^>]*>([\s\S]*?)<\/button>/g)].map(([, inner]) => inner)
+  assert.deepEqual(chips.map((c) => c.replace(/<[^>]+>/g, '')), [
+    'How do I enroll at WU-P?',
+    'What programs are offered?',
+    'What scholarships are available?',
+  ])
+  for (const chip of chips) assert.match(chip, /^<svg[^>]*aria-hidden="true"/)
+})

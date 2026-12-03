@@ -1,9 +1,12 @@
 "use client"
 
-import { ArrowUp, LoaderCircle } from "lucide-react"
+import { ArrowUp, LoaderCircle, type LucideIcon } from "lucide-react"
 import { useId, useRef, useState } from "react"
 
 import { cn } from "cn"
+
+/** An example question chip: plain text, or text with a small leading icon. */
+export type Suggestion = string | { text: string; icon: LucideIcon }
 
 // Question input shared by the public landing page and the student chat.
 // With `onAsk`, questions are sent to Campus Agent. Without it (public landing
@@ -20,7 +23,7 @@ export function QuestionComposer({
   centerSuggestions = false,
 }: {
   placeholder: string
-  suggestions?: string[]
+  suggestions?: Suggestion[]
   notConnectedMessage?: string
   /** Sends the question; resolve `false` to keep the text (e.g. on error). */
   onAsk?: (question: string) => Promise<boolean>
@@ -28,11 +31,12 @@ export function QuestionComposer({
   size?: "default" | "large"
   autoFocus?: boolean
   /**
-   * Center the example-question chips under the input: true / "narrow" (public landing page)
+   * Center the example-question chips under the input: true / "narrow"
    * keeps them in a 36rem column; "full" (New conversation) uses the composer width, so six
-   * chips wrap into about two balanced rows.
+   * chips wrap into about two balanced rows. "row" (public landing page) also uses the composer
+   * width, so its three chips share one row on desktop and wrap on phones.
    */
-  centerSuggestions?: boolean | "narrow" | "full"
+  centerSuggestions?: boolean | "narrow" | "full" | "row"
 }) {
   const id = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -82,7 +86,7 @@ export function QuestionComposer({
           void send(value)
         }}
         className={cn(
-          "group flex items-end gap-2 rounded-xl border border-input bg-background p-2 shadow-[0_1px_2px_oklch(0.22_0.025_262/0.06),0_4px_16px_-6px_oklch(0.22_0.025_262/0.12)] transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25",
+          "group flex items-end gap-2 rounded-xl border border-input bg-background p-2 shadow-[0_1px_2px_oklch(0.22_0.03_155/0.06),0_4px_16px_-6px_oklch(0.22_0.03_155/0.12)] transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25",
           size === "large" && "p-2.5"
         )}
       >
@@ -146,24 +150,29 @@ export function QuestionComposer({
             "flex flex-wrap gap-x-2 gap-y-2",
             centerSuggestions && "mx-auto justify-center",
             (centerSuggestions === true || centerSuggestions === "narrow") && "max-w-xl",
+            centerSuggestions === "row" && "w-full",
             // "full": on desktop, up to 780px — wider than the input — centered on it, so the six
             // chips fit two rows of three. Never wider than the area beside the 16rem sidebar.
             centerSuggestions === "full" && "lg:relative lg:left-1/2 lg:w-[min(780px,calc(100vw-16rem-2rem))] lg:max-w-none lg:-translate-x-1/2"
           )}
           aria-label="Example questions"
         >
-          {suggestions.map((s) => (
-            <li key={s}>
-              <button
-                type="button"
-                onClick={() => applySuggestion(s)}
-                disabled={busy}
-                className="rounded-full border bg-background px-3 py-1.5 text-sm text-secondary-foreground transition-[color,background-color,border-color,transform] duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/40 enabled:cursor-pointer enabled:hover:border-primary/35 enabled:hover:bg-primary/5 enabled:hover:text-primary enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:enabled:active:scale-100"
-              >
-                {s}
-              </button>
-            </li>
-          ))}
+          {suggestions.map((s) => {
+            const { text, icon: Icon } = typeof s === "string" ? { text: s, icon: null } : s
+            return (
+              <li key={text}>
+                <button
+                  type="button"
+                  onClick={() => applySuggestion(text)}
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1.5 text-sm text-secondary-foreground transition-[color,background-color,border-color,transform] duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/40 enabled:cursor-pointer enabled:hover:border-primary/35 enabled:hover:bg-primary/5 enabled:hover:text-primary enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:enabled:active:scale-100"
+                >
+                  {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+                  {text}
+                </button>
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>
