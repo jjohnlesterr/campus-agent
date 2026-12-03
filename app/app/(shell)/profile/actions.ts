@@ -54,3 +54,53 @@ export async function updateProfile(_prev: ProfileFormState, formData: FormData)
   revalidatePath("/app", "layout")
   return { saved: true }
 }
+
+export type VerificationFormState = { error?: string; fieldErrors?: Partial<Record<"school_email" | "student_id", string>>; submitted?: boolean } | undefined
+
+// Format checks only: the university's email domain and student ID format are not
+// confirmed, so none is assumed. The database repeats these checks.
+const verificationSchema = z
+  .object({
+    school_email: z.union([z.literal(""), z.email("Enter a valid school email address.").max(254)]),
+    student_id: z.union([z.literal(""), z.string().regex(/^[A-Za-z0-9-]{3,40}$/, "Use 3–40 letters, numbers or dashes.")]),
+  })
+  .refine((v) => v.school_email || v.student_id, { path: ["school_email"], message: "Enter your school email or your student ID." })
+
+// Messages raised by request_student_verification() for the user; anything else is generic.
+const USER_FACING_CODES = new Set(["22023", "23505", "42501", "P0001"])
+
+/**
+ * Requests manual student verification for the signed-in user. Always creates a *pending*
+ * request: it grants nothing until an administrator approves it. The database function
+ * validates again, prevents duplicate pending requests and identifiers already claimed by
+ * another account, and is the only way users can write verification records.
+ */
+export async function requestStudentVerification(_prev: VerificationFormState, formData: FormData): Promise<VerificationFormState> {
+  await requireProfile()
+  const parsed = verificationSchema.safeParse({
+    school_email: String(formData.get("school_email") ?? "").trim(),
+    student_id: String(formData.get("student_id") ?? "").trim(),
+  })
+  if (!parsed.success) {
+    const fieldErrors: NonNullable<VerificationFormState>["fieldErrors"] = {}
+    for (const issue of parsed.error.issues) {
+      const key = issue.path[0]
+      if ((key === "school_email" || key === "student_id") && !fieldErrors[key]) fieldErrors[key] = issue.message
+    }
+    return { fieldErrors }
+  }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("request_student_verification", {
+    p_school_email: parsed.data.school_email || null,
+    p_student_id: parsed.data.student_id || null,
+  })
+  if (error) {
+    if (error.code && USER_FACING_CODES.has(error.code)) return { error: error.message }
+    console.error("requestStudentVerification failed", error.code)
+    return { error: "Your request could not be submitted. Please try again." }
+  }
+
+  revalidatePath("/app/profile")
+  return { submitted: true }
+}
