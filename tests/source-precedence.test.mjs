@@ -40,7 +40,7 @@ before(async () => {
 after(async () => { await db?.close() })
 
 // Minimal PostgREST query adapter. Filters, ranges and RLS execute in real SQL.
-function client(role = 'anon') {
+function client(role = 'anon', userId = null) {
   return { from(table) {
     assert.ok(['documents', 'guidelines'].includes(table))
     const values = [], where = []
@@ -57,7 +57,7 @@ function client(role = 'anon') {
         return asRole(db, role, async () => {
           const { rows } = await db.query(`select * from public.${table} where ${where.join(' and ')} order by id limit ${count} offset ${start}`, values)
           return { data: rows, error: null }
-        }).then(resolve, reject)
+        }, { userId }).then(resolve, reject)
       },
     }
     return query
@@ -94,10 +94,15 @@ test('Draft and Archived sections are never considered, including for signed-in 
   await clear()
 })
 
-test('anonymous callers cannot see sign-in-only sections; authenticated callers can', async () => {
+test('enrolled-student sections reach verified students only, not visitors or unverified users', async () => {
   await section('Internal', 'Internal information.', { visibility: 'authenticated' })
   assert.equal((await designatedUpdatePassages(client())).length, 0)
-  assert.equal((await designatedUpdatePassages(client('authenticated'))).length, 1)
+  assert.equal((await designatedUpdatePassages(client('authenticated'))).length, 0)
+  const student = '00000000-0000-4000-8000-00000000b002'
+  await db.query("insert into auth.users (id, email) values ($1::uuid, 'b002@example.test')", [student])
+  await db.query("insert into public.profiles (id, email, full_name) values ($1::uuid, 'b002@example.test', 'Student') on conflict (id) do nothing", [student])
+  await db.query("insert into public.student_verifications (user_id, student_id, status, verified_at) values ($1, 'TEST-B002', 'verified', now())", [student])
+  assert.equal((await designatedUpdatePassages(client('authenticated', student))).length, 1)
   await clear()
 })
 

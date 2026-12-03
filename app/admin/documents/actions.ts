@@ -11,9 +11,9 @@ import { nextSourcePosition } from "@/lib/knowledge/source-order"
 import { IMAGE_TYPES, MAX_SOURCE_BYTES, MAX_TEXT_SOURCE_CHARS, PDF, TEXT, UPLOAD_SOURCE_TYPES, type UploadSourceType, acceptedMimeTypes, collectionSourceType, detectMimeType, isReferenceOnly } from "@/lib/sources"
 import { createClient } from "@/lib/supabase/server"
 
-// New sources (and the sections created from them) are usable by everyone: the public
-// assistant and signed-in users. The column and its RLS stay; existing sources keep theirs.
-const NEW_SOURCE_VISIBILITY = "public"
+// New sources (and the sections created from them) start as Enrolled Students only, until an
+// admin reviews them and marks them Public (setSourceAccess). Existing sources keep theirs.
+const NEW_SOURCE_VISIBILITY = "authenticated"
 const uploadPathSchema =z.string().regex(/^sources\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|png|jpg|webp)$/, "Invalid upload path.")
 
 const fileSchema = z.object({
@@ -335,5 +335,35 @@ export async function updateSourceDetails(id: string, input: z.input<typeof deta
   if (error) return { ok: false, error: "The source details could not be saved. Please try again." }
   if (!data) return { ok: false, error: "This source no longer exists. Refresh the page." }
   revalidate(id)
+  return { ok: true }
+}
+
+const accessSchema = z.object({ id: z.uuid(), visibility: z.enum(["public", "authenticated"]) })
+
+/**
+ * Sets a source's access classification (Public / Enrolled Students) and applies it to all
+ * of its sections, which inherit their source's access. Admin only (requireAdmin, and the
+ * admin-only update policies). Publication status is not changed.
+ */
+export async function setSourceAccess(input: { id: string; visibility: "public" | "authenticated" }): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requireAdmin()
+  const parsed = accessSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: "Choose who can access this source." }
+  const { id, visibility } = parsed.data
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.from("documents").update({ visibility }).eq("id", id).select("id").maybeSingle()
+  if (error || !data) {
+    if (error) console.error("setSourceAccess failed", error.code)
+    return { ok: false, error: "Access could not be updated. Please try again." }
+  }
+  const { error: sectionError } = await supabase.from("guidelines").update({ visibility }).eq("source_document_id", id)
+  if (sectionError) {
+    console.error("setSourceAccess sections failed", sectionError.code)
+    return { ok: false, error: "The source was updated, but its sections could not be. Please try again." }
+  }
+
+  revalidatePath(`/admin/documents/${id}`)
+  revalidatePath("/admin/knowledge", "layout")
   return { ok: true }
 }

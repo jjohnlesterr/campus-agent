@@ -30,7 +30,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   const db = await createClient()
 
   let documentQuery = db.from("documents")
-    .select("id, title, status, mime_type, document_type, file_path, description, summary, key_topics, updated_at, collection_id, sort_order")
+    .select("id, title, status, mime_type, document_type, file_path, description, summary, key_topics, updated_at, collection_id, sort_order, visibility")
     .neq("document_type", "campus_map")
   let entryQuery = db.from("guidelines")
     .select("id, title, status, description, updated_at, source_document_id, collection_id, guideline_categories(name)")
@@ -61,6 +61,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
     kind: "manual", id: s.id, title: s.title, status: s.status, category: s.guideline_categories?.name ?? null,
     description: s.description, updatedAt: s.updated_at,
   }))
+  const accessById = new Map((documents.data ?? []).map((d) => [d.id, d.visibility]))
   const items: LibraryItem[] = [...buildSources(documents.data ?? [], sections.data ?? []), ...manual]
   const visible = filterLibrary(items, tab, query)
   // Every source in the collection in its saved order (drag and drop saves into these positions).
@@ -151,6 +152,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
                 item={item}
                 timezone={timezone}
                 thumbnailUrl={thumbnails.get(item.id)}
+                access={item.kind === "source" ? accessById.get(item.id) : undefined}
                 menu={<LibraryCardMenu kind={item.kind} id={item.id} title={item.title} description={item.description} currentCollectionId={collectionId} collections={moveTargets} />}
               />
             ),
@@ -164,7 +166,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
             description={
               query
                 ? "Try a different word, or clear the search to see everything in this collection."
-                : "Choose Add source to upload a document or create a text source. Only Published knowledge is used by CECT Agent."
+                : "Choose Add source to upload a document or create a text source. Only Published knowledge is used by WupAgent."
             }
           >
             {query && <Link href={tab === "all" ? basePath : `${basePath}?tab=${tab}`} className={buttonVariants({ variant: "outline" })}>Clear search</Link>}

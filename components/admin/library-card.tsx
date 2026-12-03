@@ -2,7 +2,9 @@ import { ArrowRight, FileText, ImageIcon, NotebookPen, TextQuote } from "lucide-
 import Link from "next/link"
 
 import { describeStatus } from "@/app/admin/documents/document-stats"
+import { AccessBadge } from "@/components/admin/source-access-control"
 import { StatusBadge } from "@/components/shared/status-badge"
+import type { KnowledgeAccess } from "@/lib/knowledge-access"
 import { formatDate } from "@/lib/datetime"
 import type { LibraryItem } from "@/lib/knowledge/library"
 import { sourceFormat, sourceTypeLabel } from "@/lib/sources"
@@ -15,7 +17,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
  * manual entry. The whole card opens it;
  * `menu` (e.g. Move to collection) sits above the card link.
  */
-export function LibraryCard({ item, timezone, thumbnailUrl, menu }: { item: LibraryItem; timezone: string; thumbnailUrl?: string; menu?: React.ReactNode }) {
+export function LibraryCard({ item, timezone, thumbnailUrl, menu, access }: { item: LibraryItem; timezone: string; thumbnailUrl?: string; menu?: React.ReactNode; access?: KnowledgeAccess }) {
   const href = item.kind === "source" ? `/admin/documents/${item.id}` : `/admin/knowledge/${item.id}`
   const format = item.kind === "source" ? sourceFormat(item.mimeType) : null
   // PDFs and text sources are analyzed into sections; images are reference files.
@@ -51,7 +53,8 @@ export function LibraryCard({ item, timezone, thumbnailUrl, menu }: { item: Libr
             <Icon className="size-5" />
           </span>
         )}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {access && <AccessBadge access={access} />}
           <StatusBadge status={status.tone} label={status.label} />
           {menu}
         </div>

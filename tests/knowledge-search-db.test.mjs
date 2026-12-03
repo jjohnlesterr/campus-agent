@@ -36,8 +36,16 @@ async function section(title, content, { sourceId = null, status = 'published', 
 }
 
 /** search_knowledge exactly as the app calls it (RPC under the caller's role). */
-async function search(query, { role = 'anon', limit = 5, on = db } = {}) {
-  return asRole(on, role, async () => (await on.query('select section_id, title, source_title, rank from public.search_knowledge($1, $2)', [query, limit])).rows)
+async function search(query, { role = 'anon', limit = 5, on = db, userId = null } = {}) {
+  return asRole(on, role, async () => (await on.query('select section_id, title, source_title, rank from public.search_knowledge($1, $2)', [query, limit])).rows, { userId })
+}
+
+/** A signed-in user whose student verification an admin approved (fixture written directly). */
+async function verifiedStudent(on, id) {
+  await on.query("insert into auth.users (id, email) values ($1::uuid, $1::text || '@example.test') on conflict do nothing", [id])
+  await on.query("insert into public.profiles (id, email, full_name) values ($1::uuid, $1::text || '@example.test', 'Student') on conflict (id) do nothing", [id])
+  await on.query("insert into public.student_verifications (user_id, student_id, status, verified_at) values ($1::uuid, 'TEST-' || upper(substr($1::text, 25)), 'verified', now()) on conflict (user_id) do nothing", [id])
+  return id
 }
 
 async function functionInfo(on) {
@@ -118,11 +126,13 @@ test('sections of an archived source are not returned, and the archived title ad
   assert.equal((await search('retreats march')).length, 0)
 })
 
-test('sign-in-only sections are hidden from public visitors but found for signed-in users', async () => {
+test('enrolled-student sections are hidden from visitors and unverified users, and found for verified students', async () => {
   const src = await source('Internal Kappa Procedures')
   const id = await section('Kappa clearance', 'Kappa clearance is signed by the dean.', { sourceId: src, visibility: 'authenticated' })
   assert.ok(!(await search('kappa clearance')).some((h) => h.section_id === id))
-  assert.ok((await search('kappa clearance', { role: 'authenticated' })).some((h) => h.section_id === id))
+  assert.ok(!(await search('kappa clearance', { role: 'authenticated' })).some((h) => h.section_id === id))
+  const student = await verifiedStudent(db, '00000000-0000-4000-8000-00000000b001')
+  assert.ok((await search('kappa clearance', { role: 'authenticated', userId: student })).some((h) => h.section_id === id))
 })
 
 test('irrelevant questions match nothing, and a shared source-title word never outranks a section that answers', async () => {

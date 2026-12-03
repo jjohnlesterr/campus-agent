@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { z } from "zod"
+import { SourceAccessControl } from "@/components/admin/source-access-control"
 
 import { describeStatus, getDocumentStats } from "@/app/admin/documents/document-stats"
 import { AnalyzeSourceButton } from "@/components/admin/analyze-source-button"
@@ -95,6 +96,9 @@ export default async function SourceDetailPage({ params }: PageProps<"/admin/doc
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h1 className="text-2xl font-semibold tracking-tight break-words text-[var(--ink)]">{doc.title}</h1>
             <StatusBadge status={status.tone} label={status.label} />
+          </div>
+          <div className="mt-2">
+            <SourceAccessControl id={doc.id} access={doc.visibility} />
           </div>
           {/* Admin metadata only; answers come from Published sections. */}
           {doc.description && <p className="mt-2 max-w-prose text-sm leading-relaxed break-words whitespace-pre-line text-foreground/80">{doc.description}</p>}
@@ -207,7 +211,7 @@ function sourceHealth({ status, analyzable, verb, total, published, drafts }: {
   published: number
   drafts: number
 }): { title: string; detail: string } {
-  if (status === "archived") return { title: "Archived", detail: "This source and its sections are not used by CECT Agent." }
+  if (status === "archived") return { title: "Archived", detail: "This source and its sections are not used by WupAgent." }
   if (status === "processing") return { title: "Analysis in progress", detail: "Draft sections appear below when it finishes." }
   if (status === "failed") {
     return { title: "Analysis failed", detail: published ? "Published sections are still in use. Fix the issue above and re-analyze." : "Fix the issue above and analyze again." }
@@ -215,6 +219,6 @@ function sourceHealth({ status, analyzable, verb, total, published, drafts }: {
   if (!analyzable) return { title: "Reference file", detail: "Stored for admins and the campus map. Images are not analyzed." }
   if (total === 0) return { title: verb === "Analyze" ? "Not analyzed yet" : "Not organized yet", detail: `${verb} this source with AI to create draft knowledge sections for review, or add sections yourself.` }
   if (drafts > 0) return { title: "Needs review", detail: `${drafts} draft ${drafts === 1 ? "section is" : "sections are"} waiting for review before publishing.` }
-  if (published > 0) return { title: "Ready for CECT Agent answers", detail: `${published} published ${published === 1 ? "section is" : "sections are"} used by CECT Agent.` }
-  return { title: "No published sections", detail: "Publish reviewed sections to make them available to CECT Agent." }
+  if (published > 0) return { title: "Ready for WupAgent answers", detail: `${published} published ${published === 1 ? "section is" : "sections are"} used by WupAgent.` }
+  return { title: "No published sections", detail: "Publish reviewed sections to make them available to WupAgent." }
 }
