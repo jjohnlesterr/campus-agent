@@ -39,7 +39,7 @@ export function AcceptInvite() {
         <p className="mt-1 mb-6 text-sm text-muted-foreground">
           Invitation links can be used once and expire after a while. Ask your administrator to send a new invitation.
         </p>
-        <Link href="/login" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Go to sign in</Link>
+        <Link href="/login" className="text-sm font-medium text-primary underline-offset-4 hover:underline">Go to log in</Link>
       </>
     )
   }

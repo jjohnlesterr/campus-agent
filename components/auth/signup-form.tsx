@@ -25,11 +25,11 @@ export function SignupForm() {
           <MailCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           <span>
             Almost done. We sent a confirmation link to <span className="font-medium break-all">{state.confirmEmail}</span>.
-            Open it to activate your account, then sign in.
+            Open it to activate your account, then log in.
           </span>
         </p>
         <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "h-10 w-full", pressMotion)}>
-          Go to sign in
+          Go to log in
         </Link>
       </div>
     )

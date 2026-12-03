@@ -62,7 +62,7 @@ export function LoginForm() {
       )}
 
       <Button type="submit" size="lg" disabled={pending} className={cn("mt-1 h-10 w-full", pressMotion)}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? "Logging in…" : "Log in"}
       </Button>
     </form>
   )
