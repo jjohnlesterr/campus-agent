@@ -60,7 +60,7 @@ export function AdminSidebar({ assistantName, userName, userEmail, collapsed = f
             <LogoMark size={32} priority />
           ) : (
             <span className="flex flex-col gap-1">
-              <Logo alt="" priority sizes="132px" className="h-11 w-auto max-w-full self-start" />
+              <Logo priority className="h-11 w-auto max-w-full self-start" />
               <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">Administration</span>
             </span>
           )}
@@ -130,8 +130,8 @@ export function AdminSidebar({ assistantName, userName, userEmail, collapsed = f
             trigger={
               <button
                 type="button"
-                aria-label="Sign out"
-                title="Sign out"
+                aria-label="Log out"
+                title="Log out"
                 className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <LogOut className="size-4" aria-hidden="true" />

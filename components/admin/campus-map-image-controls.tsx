@@ -77,7 +77,7 @@ export function CampusMapImageControls({ hasMap, calendar }: { hasMap: boolean; 
           <DialogHeader>
             <DialogTitle>{calendar ? "Remove the calendar image?" : "Remove the campus map image?"}</DialogTitle>
             <DialogDescription>
-              {calendar ? "Only the image is removed. The calendar text and searchable knowledge stay available." : "Only the picture is removed. Buildings, offices and the legend stay, and CECT Agent keeps answering location questions from them."}
+              {calendar ? "Only the image is removed. The calendar text and searchable knowledge stay available." : "Only the picture is removed. Buildings, offices and the legend stay, and WupAgent keeps answering location questions from them."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

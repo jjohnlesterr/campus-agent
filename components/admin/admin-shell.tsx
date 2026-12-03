@@ -43,7 +43,7 @@ export function AdminShell({ assistantName, userName, userEmail, children }: {
             </SheetContent>
           </Sheet>
           <Link href="/admin" aria-label={`${assistantName} administration home`} className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <Logo alt="" priority sizes="132px" className="h-11 w-auto" />
+            <Logo priority className="h-11 w-auto" />
             <span className="text-xs font-medium text-muted-foreground">Admin</span>
           </Link>
         </header>
