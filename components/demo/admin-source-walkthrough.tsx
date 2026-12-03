@@ -52,9 +52,9 @@ import { formatFileSize } from "@/lib/sources"
 // ?record=1 disables autoplay and exposes window.__demoSeek(t) for scripts/demo/record-inc-walkthrough.mjs --demo admin.
 // Otherwise it plays once on load; press R to replay.
 
-const ASSISTANT_NAME = "CECT Agent"
+const ASSISTANT_NAME = "WupAgent"
 const ADMIN = { name: "Ana Reyes", email: "admin@example.edu" }
-const COLLECTION = { id: "3f6c2a1e-8b4d-4e2a-9c1f-5d7e8a9b0c1d", name: "Student Handbook", description: "Official handbook and academic rules used by CECT Agent." }
+const COLLECTION = { id: "3f6c2a1e-8b4d-4e2a-9c1f-5d7e8a9b0c1d", name: "Student Handbook", description: "Official handbook and academic rules used by WupAgent." }
 const SOURCE_ID = "8a1d4c7e-2b3f-4a5e-9d6c-1e2f3a4b5c6d"
 const TODAY = "Oct 23, 2026"
 const NOW_ISO = "2026-10-23T01:41:00.000Z"
@@ -403,7 +403,7 @@ export function AdminSourceWalkthrough() {
 type Readiness = { label: string; status: "ready" | "review"; detail: string; icon: LucideIcon }
 
 const METRICS: { label: string; value: number; note: string; icon: LucideIcon }[] = [
-  { label: "Published Knowledge", value: 0, note: "Available to CECT Agent", icon: Library },
+  { label: "Published Knowledge", value: 0, note: "Available to WupAgent", icon: Library },
   { label: "Ready Sources", value: 0, note: "Processed and available", icon: FileText },
   { label: "Users", value: 0, note: "Registered accounts", icon: Users },
   { label: "Published Announcements", value: 0, note: "University-wide notices", icon: Megaphone },
@@ -430,7 +430,7 @@ function Dashboard() {
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">Good morning,</p>
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-[var(--ink)]">Welcome back, Ana!</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Here&apos;s an overview of your CECT Agent system.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Here&apos;s an overview of your WupAgent system.</p>
         </div>
         <div className="text-left sm:text-right">
           <p className="text-sm font-medium">Friday, October 23, 2026</p>
@@ -460,7 +460,7 @@ function Dashboard() {
       <section aria-labelledby="readiness-heading" className="mt-5 overflow-hidden rounded-lg border bg-background">
         <div className={sectionHeader}>
           <h2 id="readiness-heading" className="font-semibold">System readiness</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Key content and configuration CECT Agent depends on.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">Key content and configuration WupAgent depends on.</p>
         </div>
         <ul className="divide-y">
           {READINESS.map(({ label, status, detail, icon: Icon }) => (
@@ -483,7 +483,7 @@ function Dashboard() {
       <section aria-labelledby="updates-heading" className="mt-5 overflow-hidden rounded-lg border bg-background">
         <div className={sectionHeader}>
           <h2 id="updates-heading" className="font-semibold">Recent updates</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Latest changes across CECT Agent.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">Latest changes across WupAgent.</p>
         </div>
         <ul className="divide-y">
           {UPDATES.map((u) => (
@@ -514,7 +514,7 @@ const COLLECTIONS: CollectionSummary[] = [
 function LibraryRoot() {
   return (
     <div data-layout="wide" className="w-full min-w-0">
-      <PageHeader title="Knowledge Library" description="Organize university knowledge into collections. CECT Agent uses Published knowledge from every collection.">
+      <PageHeader title="Knowledge Library" description="Organize university knowledge into collections. WupAgent uses Published knowledge from every collection.">
         <CreateCollectionButton />
       </PageHeader>
       <div className="relative mt-5 w-full sm:max-w-xs">
@@ -585,7 +585,7 @@ function CollectionPage() {
         </div>
       </div>
       <div className="mt-5 rounded-lg border bg-background p-2">
-        <EmptyState icon={Library} title="This collection is empty." description="Choose Add source to upload a document or create a text source. Only Published knowledge is used by CECT Agent." />
+        <EmptyState icon={Library} title="This collection is empty." description="Choose Add source to upload a document or create a text source. Only Published knowledge is used by WupAgent." />
       </div>
     </div>
   )
@@ -631,7 +631,7 @@ function AddSourceDialog({ t }: { t: number }) {
           <FileUp className="size-5 shrink-0 text-primary" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">Upload PDF</span>
-            <span className="block text-sm text-muted-foreground">Upload an official PDF and let CECT Agent extract knowledge for review.</span>
+            <span className="block text-sm text-muted-foreground">Upload an official PDF and let WupAgent extract knowledge for review.</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
@@ -723,13 +723,13 @@ function AnalyzeDialog({ t }: { t: number }) {
     <DemoDialog progress={dialogProgress(t, T.analyzeOpen, T.analyzed)} className="sm:max-w-lg" showClose={!pending}>
       <div className="flex flex-col gap-2">
         <h2 className={dialogTitle}>Analyze document with AI</h2>
-        <p className={dialogDescription}>CECT Agent will extract and organize this document into reviewable knowledge sections. Nothing will be published automatically.</p>
+        <p className={dialogDescription}>WupAgent will extract and organize this document into reviewable knowledge sections. Nothing will be published automatically.</p>
       </div>
       <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed">
         <li>Text is extracted page by page.</li>
         <li>Sections are grouped by topic, and page references are preserved.</li>
         <li>You can edit, delete or publish each section.</li>
-        <li>Only Published sections become available to CECT Agent.</li>
+        <li>Only Published sections become available to WupAgent.</li>
       </ul>
       {pending && (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -756,7 +756,7 @@ function PublishDialog({ t }: { t: number }) {
       <div className="flex flex-col gap-2">
         <h2 className={dialogTitle}>Publish {n} draft sections?</h2>
         <p className={dialogDescription}>
-          Confirm you have reviewed them against the original PDF. Published sections are used by CECT Agent to answer students. You can move a section back to Draft at any time.
+          Confirm you have reviewed them against the original PDF. Published sections are used by WupAgent to answer students. You can move a section back to Draft at any time.
         </p>
       </div>
       <div className={dialogFooter}>
@@ -784,7 +784,7 @@ function SourcePage({ t }: { t: number }) {
     ? { title: "Not analyzed yet", detail: "Analyze this source with AI to create draft knowledge sections for review, or add sections yourself." }
     : drafts > 0
       ? { title: "Needs review", detail: `${drafts} draft sections are waiting for review before publishing.` }
-      : { title: "Ready for CECT Agent answers", detail: `${publishedCount} published sections are used by CECT Agent.` }
+      : { title: "Ready for WupAgent answers", detail: `${publishedCount} published sections are used by WupAgent.` }
   const facts: [string, string][] = [
     ["Source type", "PDF · Student Handbook"],
     ["File", `${DEMO_PDF.fileName} · ${formatFileSize(DEMO_PDF.fileSize)}${analyzed ? ` · ${DEMO_PDF.pages} pages` : ""}`],

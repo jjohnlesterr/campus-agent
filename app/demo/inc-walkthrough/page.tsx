@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import { IncWalkthrough } from "@/components/demo/inc-walkthrough"
 
 export const metadata: Metadata = {
-  title: "CECT Agent",
+  title: "WupAgent",
   robots: { index: false, follow: false },
 }
 

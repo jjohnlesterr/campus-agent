@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import { AdminSourceWalkthrough } from "@/components/demo/admin-source-walkthrough"
 
 export const metadata: Metadata = {
-  title: "CECT Agent",
+  title: "WupAgent",
   robots: { index: false, follow: false },
 }
 

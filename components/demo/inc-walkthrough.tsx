@@ -19,7 +19,7 @@ import type { StructuredAnswer } from "@/lib/ai/answer-types"
 // ?record=1 disables autoplay and exposes window.__demoSeek(t) for scripts/demo/record-inc-walkthrough.mjs.
 // Otherwise it plays once on load; press R to replay.
 
-const ASSISTANT_NAME = "CECT Agent"
+const ASSISTANT_NAME = "WupAgent"
 const DEMO_USER = { name: "Juan Dela Cruz", detail: "student@example.edu" }
 const DEMO_CONVERSATION = { id: "demo-inc-walkthrough", title: "Paano mag-ayos ng INC?" }
 const QUESTION = DEMO_CONVERSATION.title
@@ -31,13 +31,12 @@ const QUICK_QUESTIONS = [
   "What scholarships are available?",
   "Where is the Registrar?",
   "What programs are offered?",
-  "What are the latest announcements?",
 ]
 
 const ANSWER_PARTS = [
   { icon: ListChecks, label: "Steps and requirements" },
-  { icon: Building2, label: "Responsible office, when the handbook names one" },
-  { icon: FileText, label: "The handbook page it came from" },
+  { icon: Building2, label: "Responsible office, when identified" },
+  { icon: FileText, label: "Relevant information sources" },
 ]
 
 const ANSWER: StructuredAnswer = {
@@ -297,10 +296,10 @@ function EmptyState({ composerRef }: { composerRef: React.RefObject<HTMLDivEleme
           />
         </div>
         <div className="mt-12 border-t pt-6">
-          <p className="text-sm font-medium">Every answer is built to show</p>
-          <ul className="mt-3 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
+          <p className="text-center text-sm font-medium">Every answer is built to show</p>
+          <ul className="mt-4 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3 sm:gap-4">
             {ANSWER_PARTS.map(({ icon: Icon, label }) => (
-              <li key={label} className="flex items-start gap-2">
+              <li key={label} className="flex items-start justify-center gap-2">
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                 {label}
               </li>
