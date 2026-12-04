@@ -336,3 +336,41 @@
     animation: none;
   }
 }
+
+/* Rich knowledge section text: the admin editor and every reader view use the same styles,
+   so what an admin reviews is what students see. */
+.rich-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem; /* 5px between paragraphs, lists and tables */
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* Blank paragraphs (extra Enter presses, pasted spacing) add no space when reading. */
+.rich-content > p:empty { display: none; }
+.rich-content h2 { font-size: 1.125rem; font-weight: 600; line-height: 1.35; }
+.rich-content h3 { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.rich-content h4 { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
+.rich-content > :is(h2, h3, h4):not(:first-child) { margin-top: 0.3125rem; }
+.rich-content p, .rich-content li > p { margin: 0; }
+.rich-content ul, .rich-content ol { display: flex; flex-direction: column; gap: 0.125rem; padding-left: 1.25rem; }
+.rich-content ul { list-style: disc; }
+.rich-content ol { list-style: decimal; }
+.rich-content li > ul { list-style: circle; }
+.rich-content li::marker { color: var(--muted-foreground); }
+.rich-content li > p + p, .rich-content li > ul, .rich-content li > ol { margin-top: 0.125rem; }
+.rich-content a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.rich-content s { text-decoration: line-through; }
+.rich-content table { width: 100%; min-width: max-content; border-collapse: collapse; font-size: 0.875rem; line-height: 1.5; text-align: left; }
+.rich-content th, .rich-content td { min-width: 7rem; max-width: 20rem; border: 1px solid var(--border); padding: 0.3125rem 0.625rem; vertical-align: top; position: relative; }
+.rich-content th { background: color-mix(in oklab, var(--muted) 60%, transparent); font-weight: 600; }
+.rich-content th > p + p, .rich-content td > p + p { margin-top: 0.25rem; }
+.rich-content :is(th, td) > :is(ul, ol) { margin-block: 0.125rem; }
+.rich-content .tableWrapper { overflow-x: auto; }
+.rich-table { overflow-x: auto; margin-inline: -0.25rem; padding-inline: 0.25rem; }
+
+/* Editor only. */
+.rich-editor .ProseMirror { min-height: 12rem; outline: none; padding: 0.875rem 1rem; overflow-x: auto; }
+.rich-editor .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
+.rich-editor .ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: color-mix(in oklab, var(--primary) 12%, transparent); pointer-events: none; }
+.rich-editor .ProseMirror-selectednode { outline: 2px solid var(--ring); }

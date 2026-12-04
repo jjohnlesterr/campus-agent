@@ -127,8 +127,23 @@ export function toMarkdownTable(rows: string[][]) {
   ].join("\n")
 }
 
-/** A block of section text: a paragraph run, or a Markdown table (header and rows). */
-export type TextBlock = { kind: "text"; text: string } | { kind: "table"; header: string[]; rows: string[][] }
+/**
+ * A block of section text: a paragraph run, a Markdown table (header and rows), or a list.
+ * List items keep the source's own numbers (`number`); bulleted items have none.
+ */
+export type TextBlock =
+  | { kind: "text"; text: string }
+  | { kind: "table"; header: string[]; rows: string[][] }
+  | { kind: "list"; ordered: boolean; items: { number: number | null; text: string }[] }
+
+const BULLET_ITEM = /^\s*[•●○▪◦■□‣⁃\-–*]\s+(\S.*)$/
+const NUMBERED_ITEM = /^\s*(\d{1,3})[.)]\s+(\S.*)$/
+function listItem(line: string): { ordered: boolean; number: number | null; text: string } | null {
+  const bullet = line.match(BULLET_ITEM)
+  if (bullet) return { ordered: false, number: null, text: bullet[1].trim() }
+  const numbered = line.match(NUMBERED_ITEM)
+  return numbered ? { ordered: true, number: Number(numbered[1]), text: numbered[2].trim() } : null
+}
 
 const isTableLine = (line: string) => /^\s*\|.*\|\s*$/.test(line)
 const isDivider = (line: string) => /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/.test(line)
@@ -145,7 +160,7 @@ function tableCells(line: string) {
   return cells
 }
 
-/** Splits section text into paragraphs and Markdown tables, for rendering. */
+/** Splits section text into paragraphs, Markdown tables and lists (bulleted or numbered lines), for rendering. */
 export function textBlocks(text: string): TextBlock[] {
   const lines = text.split("\n")
   const blocks: TextBlock[] = []
@@ -162,6 +177,14 @@ export function textBlocks(text: string): TextBlock[] {
       for (; j < lines.length && isTableLine(lines[j]); j++) rows.push(tableCells(lines[j]))
       flush()
       blocks.push({ kind: "table", header, rows })
+      i = j - 1
+    } else if (listItem(lines[i])) {
+      const first = listItem(lines[i])!
+      const items: { number: number | null; text: string }[] = []
+      let j = i
+      for (let item = listItem(lines[j]); item && item.ordered === first.ordered; item = listItem(lines[++j] ?? "")) items.push({ number: item.number, text: item.text })
+      flush()
+      blocks.push({ kind: "list", ordered: first.ordered, items })
       i = j - 1
     } else {
       paragraph.push(lines[i])

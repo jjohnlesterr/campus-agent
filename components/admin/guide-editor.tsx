@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
 import { deleteGuide, saveGuide, setGuideArchived, unpublishGuide } from "@/app/admin/knowledge/actions"
+import { RichTextEditor } from "@/components/admin/rich-text-editor"
 import { Field, selectClass, textareaClass } from "@/components/shared/form-field"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -37,9 +38,11 @@ type Busy = "draft" | "published" | "unpublish" | "archive" | "restore" | "delet
  * from a file: they must be confirmed against the original before publishing.
  * `paged`: the source is a PDF, so the section cites pages (text sources have none).
  */
-export function GuideEditor({ values, fromSource, paged, backHref, categories, offices }: {
+export function GuideEditor({ values, fromSource, accessArea = null, paged, backHref, categories, offices }: {
   values: GuideEditorValues
   fromSource: boolean
+  /** Knowledge area that sets this entry's access (shown instead of the Access choice); null: legacy. */
+  accessArea?: string | null
   paged: boolean
   backHref: string
   categories: Option[]
@@ -55,6 +58,9 @@ export function GuideEditor({ values, fromSource, paged, backHref, categories, o
   const [pages, setPages] = useState(values.pages.join(", "))
   const [referenceNote, setReferenceNote] = useState(values.referenceNote)
   const [visibility, setVisibility] = useState(values.visibility)
+  // Making a restricted legacy entry Public needs an explicit confirmation.
+  const [confirmPublic, setConfirmPublic] = useState(false)
+  const needsPublicConfirmation = !fromSource && !accessArea && visibility === "public" && values.visibility === "authenticated"
   const [office, setOffice] = useState(values.responsibleOfficeId ?? "")
   // A Published section was already reviewed; any edit asks for confirmation again.
   const [reviewed, setReviewed] = useState(values.status === "published")
@@ -92,7 +98,7 @@ export function GuideEditor({ values, fromSource, paged, backHref, categories, o
       id: values.id, updatedAt: values.updatedAt, title, categoryId, description, content,
       requirements: requirements.split("\n").map((s) => s.trim()).filter(Boolean), steps,
       pages: fromSource && paged ? pages.split(",").map((s) => s.trim()).filter(Boolean).map(Number) : [],
-      referenceNote: fromSource ? "" : referenceNote, visibility,
+      referenceNote: fromSource ? "" : referenceNote, visibility, confirmPublic: needsPublicConfirmation && confirmPublic,
       responsibleOfficeId: office || null, intent, reviewed: fromSource ? reviewed : true,
     }), "back")
   }
@@ -133,7 +139,7 @@ export function GuideEditor({ values, fromSource, paged, backHref, categories, o
           <textarea id="section-summary" value={description} onChange={(e) => edited(setDescription)(e.target.value)} className={cn(textareaClass, "min-h-20")} maxLength={1000} aria-describedby="section-summary-hint" />
         </Field>
         <Field id="section-content" label={fromSource ? "Extracted content" : "Content"} hint="WupAgent answers only from this text once the section is Published.">
-          <textarea id="section-content" value={content} onChange={(e) => edited(setContent)(e.target.value)} className={cn(textareaClass, "min-h-72 font-[inherit] leading-relaxed")} maxLength={20000} required aria-describedby="section-content-hint" />
+          <RichTextEditor id="section-content" initialContent={values.content} onChange={edited(setContent)} ariaLabel={fromSource ? "Extracted content" : "Content"} describedBy="section-content-hint" />
         </Field>
         <Field id="section-office" label="Responsible office" optional hint={fromSource ? "Must be named in the extracted content." : undefined}>
           <select id="section-office" value={office} onChange={(e) => edited(setOffice)(e.target.value)} className={selectClass}>
@@ -141,13 +147,24 @@ export function GuideEditor({ values, fromSource, paged, backHref, categories, o
             {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </Field>
-        {!fromSource && (
+        {!fromSource && accessArea && (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">Access:</span> set by {accessArea} ({visibility === "public" ? "public" : "verified enrolled students only"}).
+          </p>
+        )}
+        {!fromSource && !accessArea && (
           <Field id="section-visibility" label="Access" hint="Separate from publishing: a section must be Published and allowed for the reader.">
             <select id="section-visibility" value={visibility} onChange={(e) => edited(setVisibility)(e.target.value === "public" ? "public" : "authenticated")} className={selectClass}>
               <option value="authenticated">Enrolled Students (verified students only)</option>
               <option value="public">Public (guests, users and students)</option>
             </select>
           </Field>
+        )}
+        {needsPublicConfirmation && (
+          <label htmlFor="section-confirm-public" className="flex items-start gap-2.5 rounded-md border border-[var(--attention-border)] bg-[var(--attention-surface)] p-3 text-sm">
+            <input id="section-confirm-public" type="checkbox" checked={confirmPublic} onChange={(e) => setConfirmPublic(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#03452b]" />
+            <span><span className="font-medium">This information is approved for the public.</span> <span className="text-muted-foreground">Guests and every registered user will be able to read it once published.</span></span>
+          </label>
         )}
 
         <details className="group rounded-lg border" open={steps.length > 0 || values.requirements.length > 0}>
