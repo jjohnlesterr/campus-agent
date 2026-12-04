@@ -32,3 +32,10 @@ export function maskStudentId(id: string | null) {
 export function isMissingSchema(error: { code?: string | null } | null | undefined) {
   return !!error?.code && ["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(error.code)
 }
+
+export const IDENTIFIER_REQUIRED_MESSAGE = "Please enter your WU-P email or Student ID number."
+
+/** At least one identifier is required (either, or both). Same rule as the database. */
+export function hasIdentifier(schoolEmail: string | null | undefined, studentId: string | null | undefined) {
+  return Boolean(schoolEmail?.trim() || studentId?.trim())
+}

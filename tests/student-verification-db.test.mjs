@@ -12,10 +12,15 @@ const visitor = '00000000-0000-4000-8000-00000000a004'
 
 let db
 let restrictedId
+let dept
+let program
+let otherProgram
+let hiddenDept
 
 const as = (userId, sql, params = []) => asRole(db, 'authenticated', () => db.query(sql, params), { userId })
 const asAnon = (sql, params = []) => asRole(db, 'anon', () => db.query(sql, params))
-const request = (userId, email, sid) => as(userId, 'select status from public.request_student_verification($1, $2)', [email, sid])
+const request = (userId, email, sid, departmentId = dept, programId = program) =>
+  as(userId, 'select status from public.request_student_verification($1, $2, $3, $4)', [email, sid, departmentId, programId])
 const review = (userId, target, decision, reason = null, expires = null) =>
   as(userId, 'select status from public.review_student_verification($1, $2, $3, $4)', [target, decision, reason, expires])
 const status = async (userId) => (await db.query('select status from public.student_verifications where user_id = $1', [userId])).rows[0]?.status ?? null
@@ -32,6 +37,10 @@ before(async () => {
       [id, role],
     )
   }
+  dept = (await db.query("insert into public.departments (code, name, is_published) values ('TST', 'Test College', true) returning id")).rows[0].id
+  hiddenDept = (await db.query("insert into public.departments (code, name, is_published) values ('HID', 'Hidden College', false) returning id")).rows[0].id
+  program = (await db.query("insert into public.programs (department_id, code, name) values ($1, 'BST', 'BS Testing') returning id", [dept])).rows[0].id
+  otherProgram = (await db.query("insert into public.programs (department_id, code, name) values ($1, 'BSH', 'BS Hidden') returning id", [hiddenDept])).rows[0].id
   const { rows: [category] } = await db.query('select id from public.guideline_categories order by sort_order limit 1')
   const section = async (title, visibility) =>
     (await db.query(
@@ -78,6 +87,20 @@ test('validation rejects empty and malformed identifiers', async () => {
   await assert.rejects(request(visitor, '  ', null), /school email or your student ID/)
   await assert.rejects(request(visitor, 'not-an-email', null), /valid school email/)
   await assert.rejects(request(visitor, null, 'id with spaces'), /letters, numbers and dashes/)
+})
+
+test('either identifier alone is accepted, only as a pending request that grants nothing', async () => {
+  assert.deepEqual((await request(visitor, 'visitor@school.edu.ph', null)).rows, [{ status: 'pending' }])
+  assert.deepEqual((await request(other, null, 'OTHER-777')).rows, [{ status: 'pending' }])
+  for (const user of [visitor, other]) {
+    assert.deepEqual((await as(user, 'select private.is_verified_student() as v')).rows, [{ v: false }])
+  }
+  await assert.rejects(
+    db.query("insert into public.student_verifications (user_id, status, department_id, program_id) values ($1, 'pending', $2, $3)", [admin, dept, program]),
+    /student_verifications_has_identifier/,
+  )
+  // Leave the shared fixture as the later tests expect it.
+  await db.query('delete from public.student_verifications where user_id = any($1::uuid[])', [[visitor, other]])
 })
 
 test('users read only their own verification record', async () => {
@@ -157,4 +180,94 @@ test('new sources default to restricted until an admin marks them public', async
     "insert into public.documents (title, status, mime_type, file_path, file_name, file_size) values ('Test Default', 'ready', 'text/plain', 'x.txt', 'x.txt', 1) returning visibility",
   )
   assert.equal(doc.visibility, 'authenticated')
+})
+
+test('a request needs a published department and one of its programs', async () => {
+  await assert.rejects(request(visitor, 'v@school.test', null, null, null), /department and program/)
+  await assert.rejects(request(visitor, 'v@school.test', null, dept, otherProgram), /offered by the selected department/)
+  await assert.rejects(request(visitor, 'v@school.test', null, hiddenDept, otherProgram), /department from the list/)
+  assert.equal(await status(visitor), null)
+})
+
+test('the submitted department and program are stored on the request, not the profile', async () => {
+  const { rows: [row] } = await db.query('select department_id, program_id from public.student_verifications where user_id = $1', [student])
+  assert.deepEqual(row, { department_id: dept, program_id: program })
+  const { rows: [profile] } = await db.query('select intended_department_id from public.profiles where id = $1', [student])
+  assert.equal(profile.intended_department_id, null)
+})
+
+test('a verified student who submits a different program goes back to pending', async () => {
+  const p2 = (await db.query("insert into public.programs (department_id, code, name) values ($1, 'BSX', 'BS Other') returning id", [dept])).rows[0].id
+  assert.equal(await status(student), 'verified')
+  await assert.rejects(request(student, 'juan@school.edu.ph', 'ABC-1000'), /already verified with these details/)
+  assert.deepEqual((await request(student, 'juan@school.edu.ph', 'ABC-1000', dept, p2)).rows, [{ status: 'pending' }])
+  assert.deepEqual(await visibleSections(student), ['Test Public Enrollment'])
+  await review(admin, student, 'verified')
+})
+
+test('rejecting or revoking requires a reason', async () => {
+  await assert.rejects(review(admin, student, 'revoked', '  '), /Enter a reason/)
+  assert.equal(await status(student), 'verified')
+})
+
+test('a user cannot edit their own profile into verified status', async () => {
+  await assert.rejects(as(visitor, "update public.profiles set role = 'admin' where id = $1", [visitor]), /permission denied/)
+  await as(visitor, 'update public.profiles set intended_department_id = $2, intended_program_id = $3 where id = $1', [visitor, dept, program])
+  assert.equal(await status(visitor), null)
+  assert.deepEqual(await visibleSections(visitor), ['Test Public Enrollment'])
+})
+
+const list = (userId, view, opts = {}) =>
+  as(
+    userId,
+    'select * from public.admin_list_users($1, $2, $3, $4, $5, $6, $7, $8)',
+    [view, opts.search ?? null, opts.department ?? null, opts.program ?? null, opts.account ?? null, opts.verification ?? null, opts.limit ?? 25, opts.offset ?? 0],
+  )
+
+test('admin_list_users is refused for non-admins', async () => {
+  await assert.rejects(list(student, 'all'), /Administrator access required/)
+})
+
+test('admin_list_users lists regular accounts and hides identifiers in the general view', async () => {
+  const { rows } = await list(admin, 'all')
+  assert.equal(rows.length, 3, 'admins are not listed')
+  assert.ok(rows.every((r) => r.school_email === null && r.student_id === null))
+  assert.equal(Number(rows[0].total_count), 3)
+  const verified = await list(admin, 'verified')
+  assert.deepEqual(verified.rows.map((r) => [r.id, r.school_email, r.department_name, r.program_name]), [[student, 'juan@school.edu.ph', 'Test College', 'BS Other']])
+})
+
+test('admin_list_users searches, filters and pages', async () => {
+  await db.query("update public.profiles set full_name = 'Maria Visitor' where id = $1", [visitor])
+  assert.deepEqual((await list(admin, 'all', { search: 'maria' })).rows.map((r) => r.id), [visitor])
+  assert.equal((await list(admin, 'all', { search: 'abc-1000' })).rows.length, 0, 'student IDs are not searched in the general view')
+  assert.deepEqual((await list(admin, 'requests', { search: 'abc-1000' })).rows.map((r) => r.id), [student])
+  assert.deepEqual((await list(admin, 'all', { department: dept })).rows.map((r) => r.id), [visitor])
+  assert.deepEqual((await list(admin, 'all', { verification: 'none' })).rows.map((r) => r.id).sort(), [other, visitor].sort())
+  assert.deepEqual((await list(admin, 'all', { verification: 'verified' })).rows.map((r) => r.id), [student])
+  await db.query('update public.profiles set deactivated_at = now() where id = $1', [other])
+  assert.deepEqual((await list(admin, 'all', { account: 'deactivated' })).rows.map((r) => r.id), [other])
+  await db.query('update public.profiles set deactivated_at = null where id = $1', [other])
+  const page = await list(admin, 'all', { limit: 2, offset: 2 })
+  assert.equal(page.rows.length, 1)
+  assert.equal(Number(page.rows[0].total_count), 3)
+})
+
+test('avatar paths must point into the owner folder', async () => {
+  const good = `${visitor}/0f8fad5b-d9cb-469f-a165-70867728950e.webp`
+  await as(visitor, 'update public.profiles set avatar_url = $2 where id = $1', [visitor, good])
+  await assert.rejects(as(visitor, 'update public.profiles set avatar_url = $2 where id = $1', [visitor, `${student}/0f8fad5b-d9cb-469f-a165-70867728950e.webp`]), /profiles_avatar_url_own_path/)
+  await assert.rejects(as(visitor, 'update public.profiles set avatar_url = $2 where id = $1', [visitor, 'https://evil.test/x.svg']), /profiles_avatar_url_own_path/)
+  await as(visitor, 'update public.profiles set avatar_url = null where id = $1', [visitor])
+})
+
+test('avatar storage: users write only their own folder; admins read all', async () => {
+  const mine = `${visitor}/a.webp`
+  await as(visitor, "insert into storage.objects (bucket_id, name) values ('avatars', $1)", [mine])
+  await assert.rejects(as(visitor, "insert into storage.objects (bucket_id, name) values ('avatars', $1)", [`${student}/b.webp`]), /row-level security/)
+  assert.equal((await as(student, "select name from storage.objects where bucket_id = 'avatars'")).rows.length, 0)
+  assert.equal((await as(admin, "select name from storage.objects where bucket_id = 'avatars'")).rows.length, 1)
+  const removed = await as(student, "delete from storage.objects where bucket_id = 'avatars' and name = $1 returning name", [mine])
+  assert.equal(removed.rows.length, 0, "another user's delete matches nothing")
+  assert.equal((await as(visitor, "delete from storage.objects where bucket_id = 'avatars' and name = $1 returning name", [mine])).rows.length, 1)
 })

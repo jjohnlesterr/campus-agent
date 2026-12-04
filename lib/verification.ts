@@ -7,13 +7,25 @@ export type MyVerification = {
   state: VerificationState
   schoolEmail: string | null
   studentId: string | null
+  /** The department and program submitted for verification (not the profile's). */
+  departmentId: string | null
+  programId: string | null
   rejectionReason: string | null
   submittedAt: string | null
   verifiedAt: string | null
   expiresAt: string | null
 }
 
-const EMPTY = { schoolEmail: null, studentId: null, rejectionReason: null, submittedAt: null, verifiedAt: null, expiresAt: null }
+const EMPTY = {
+  schoolEmail: null,
+  studentId: null,
+  departmentId: null,
+  programId: null,
+  rejectionReason: null,
+  submittedAt: null,
+  verifiedAt: null,
+  expiresAt: null,
+}
 
 /**
  * The signed-in user's own verification record (RLS returns only theirs). Access decisions
@@ -22,7 +34,7 @@ const EMPTY = { schoolEmail: null, studentId: null, rejectionReason: null, submi
 export async function getMyVerification(db: DbClient, userId: string): Promise<MyVerification> {
   const { data, error } = await db
     .from("student_verifications")
-    .select("status, school_email, student_id, rejection_reason, submitted_at, verified_at, expires_at")
+    .select("status, school_email, student_id, department_id, program_id, rejection_reason, submitted_at, verified_at, expires_at")
     .eq("user_id", userId)
     .maybeSingle()
   if (error) {
@@ -36,6 +48,8 @@ export async function getMyVerification(db: DbClient, userId: string): Promise<M
     state: expired ? "revoked" : data.status,
     schoolEmail: data.school_email,
     studentId: data.student_id,
+    departmentId: data.department_id,
+    programId: data.program_id,
     rejectionReason: expired ? "Your verification period ended. Request verification again." : data.rejection_reason,
     submittedAt: data.submitted_at,
     verifiedAt: data.verified_at,
