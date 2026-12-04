@@ -175,25 +175,20 @@ test('a failed location lookup falls through to the legend, then the handbook, a
   assert.equal(claudeCalls.length, 1)
 })
 
-test('announcement questions skip the handbook and legend prefetch, and still fall back to them if that step fails', async () => {
-  const searchesFor = async (failAnnouncements) => {
-    const { overrides, started } = lookups()
-    overrides['@/lib/campus/announcements'] = {
-      announcementPassages: async () => [],
-      answerAnnouncementQuestion: async () => { if (failAnnouncements) throw new Error('announcements down'); return structured('Latest enrollment notice') },
-    }
-    const run = setup({ passages: [BULLYING], reply: reply({ coverage: 'none' }), overrides })
-    const answer = await run.ask('May announcement ba tungkol sa enrollment?')
-    return { answer, searches: run.searches.length, legend: started.includes('legend') }
+test('retired announcements are never answered from or added as context; questions go to the Knowledge Library', async () => {
+  const { overrides } = lookups()
+  let announcementReads = 0
+  overrides['@/lib/campus/announcements'] = {
+    announcementPassages: async () => { announcementReads++; return [] },
+    answerAnnouncementQuestion: async () => { announcementReads++; return structured('Stale enrollment notice') },
   }
-  const ok = await searchesFor(false)
-  assert.equal(ok.answer.summary, 'Latest enrollment notice')
-  assert.equal(ok.searches, 0)
-  assert.equal(ok.legend, false)
-  const fallback = await searchesFor(true)
-  assert.equal(fallback.searches, 1)
-  assert.equal(fallback.legend, true)
-  assert.equal(fallback.answer.status, 'not_found')
+  const run = setup({ passages: [BULLYING], reply: reply({ coverage: 'none' }), overrides })
+  const answer = await run.ask('May announcement ba tungkol sa enrollment?')
+  assert.notEqual(answer.summary, 'Stale enrollment notice')
+  assert.equal(announcementReads, 0)
+  assert.equal(run.searches.length, 1, 'searched the Knowledge Library instead')
+  const code = fs.readFileSync(path.join(root, 'lib/ai/campus-agent.ts'), 'utf8')
+  for (const retired of ['@/lib/campus/announcements', 'answerAnnouncementQuestion', 'announcementPassages']) assert.ok(!code.includes(retired), retired)
 })
 
 // Synthetic source text modeled on the published FAQ. No title/filename routing:

@@ -86,8 +86,8 @@ const SECTION_ID = '11111111-1111-4111-8111-111111111111'
 const SOURCE_ID = '22222222-2222-4222-8222-222222222222'
 const UPDATED_AT = '2026-10-08T01:00:00.000Z'
 
-function database({ pageCount = 12, stale = false, siblings = [] } = {}) {
-  const state = { updates: [], inserts: [] }
+function database({ pageCount = 12, stale = false, siblings = [], docStatus = 'ready' } = {}) {
+  const state = { updates: [], inserts: [], docStatus, ingested: 0 }
   const db = {
     from: (table) => {
       let op = 'select', payload
@@ -103,7 +103,7 @@ function database({ pageCount = 12, stale = false, siblings = [] } = {}) {
         async single() { return this.maybeSingle() },
         async maybeSingle() {
           if (table === 'document_chunks') return { data: { metadata: { page_count: pageCount } }, error: null }
-          if (table === 'documents') return { data: { status: 'ready', mime_type: 'application/pdf', visibility: 'public' }, error: null }
+          if (table === 'documents') return { data: { status: state.docStatus, mime_type: 'application/pdf', visibility: 'public' }, error: null }
           if (table === 'guideline_categories') return { data: { id: 'cat' }, error: null }
           if (op === 'update') { state.updates.push({ payload, filters }); return { data: stale ? null : { id: SECTION_ID }, error: null } }
           return { data: { source_document_id: SOURCE_ID, source_reference: JSON.stringify({ version: 1, topic: 'inc', chunkIds: ['33333333-3333-4333-8333-333333333333'], pages: [1] }), description: 'Kept summary' }, error: null }
@@ -112,13 +112,14 @@ function database({ pageCount = 12, stale = false, siblings = [] } = {}) {
       return q
     },
   }
-  const actions = load('app/admin/knowledge/actions.ts', {
+  const actions = load('app/admin/knowledge/actions.ts', { '@/lib/knowledge/rich-text': load('lib/knowledge/rich-text.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts') }), '@/lib/rag/ingest': { ingestDocument: async () => { state.ingested++; state.docStatus = 'ready'; return { ok: true, pages: 1, chunks: 1, embedded: 0, texts: [] } } }, 
     'next/cache': { revalidatePath: () => {} },
     'next/navigation': { redirect: () => {} },
     '@/lib/auth': { requireAdmin: async () => {} },
     '@/lib/supabase/server': { createClient: async () => db },
     '@/lib/knowledge/topics': topics,
     '@/lib/sources': sources,
+    '@/lib/knowledge/collection-area': load('lib/knowledge/collection-area.ts', { 'server-only': {}, '@/lib/verification-format': load('lib/verification-format.ts') }),
   })
   return { state, ...actions }
 }
@@ -166,4 +167,43 @@ test('a section added by an admin goes to the end of the list', async () => {
   const { state, addSourceSection } = database({ siblings: [{ sort_order: 1 }, { sort_order: 3 }, { sort_order: 2 }] })
   await addSourceSection({ documentId: SOURCE_ID, title: 'Library Hours', content: 'Opens at 7:30 AM.', pages: [3] })
   assert.equal(state.inserts[0].payload.sort_order, 4)
+})
+
+test('a rich section is sanitized before saving and keeps its admin source reference', async () => {
+  const { state, addSourceSection } = database()
+  const content = '<p onclick="steal()">Fees<script>alert(1)</script></p><table><tbody><tr><th>Item</th><th>Fee</th></tr><tr><td>TOR</td><td>₱150.00</td></tr></tbody></table><p><a href="javascript:alert(1)">bad</a> <a href="https://wup.edu.ph/fees">fees</a></p><img src=x onerror=alert(1)>'
+  assert.deepEqual(await addSourceSection({ documentId: SOURCE_ID, title: 'Document fees', content, pages: [], note: 'Registrar Memo 2026-04' }), { ok: true })
+  const [{ payload }] = state.inserts
+  assert.doesNotMatch(payload.content, /script|onclick|onerror|javascript:|<img/i)
+  assert.match(payload.content, /<th>Item<\/th><th>Fee<\/th>/)
+  assert.match(payload.content, /<td>₱150\.00<\/td>/)
+  assert.match(payload.content, /href="https:\/\/wup\.edu\.ph\/fees"/)
+  assert.equal(payload.status, 'draft', 'never published on save')
+  assert.equal(JSON.parse(payload.source_reference).note, 'Registrar Memo 2026-04')
+  assert.match(payload.description, /Fees/, 'excerpt uses the plain text, not HTML')
+  assert.doesNotMatch(payload.description, /</)
+})
+
+test('a section whose rich content is empty is refused', async () => {
+  const { state, addSourceSection } = database()
+  const result = await addSourceSection({ documentId: SOURCE_ID, title: 'Empty', content: '<p></p><p><br></p><script>x</script>', pages: [] })
+  assert.equal(result.ok, false)
+  assert.equal(state.inserts.length, 0)
+})
+
+test('the first section on an uploaded supporting PDF extracts its text without AI so students can see it', async () => {
+  const { state, addSourceSection } = database({ docStatus: 'uploaded' })
+  assert.deepEqual(await addSourceSection({ documentId: SOURCE_ID, title: 'Library Hours', content: '<p>Opens at 7:30 AM.</p>', pages: [] }), { ok: true })
+  assert.equal(state.ingested, 1)
+  assert.equal(state.inserts.at(-1).payload.status, 'draft')
+  const processing = database({ docStatus: 'processing' })
+  assert.match((await processing.addSourceSection({ documentId: SOURCE_ID, title: 'Library Hours', content: 'x', pages: [] })).error, /being processed/)
+  assert.equal(processing.state.inserts.length, 0)
+})
+
+test('knowledge actions and the section editor never call Claude', () => {
+  for (const file of ['app/admin/knowledge/actions.ts', 'components/admin/rich-text-editor.tsx', 'components/admin/source-sections.tsx', 'lib/knowledge/rich-text.ts']) {
+    const code = fs.readFileSync(path.join(root, file), 'utf8')
+    assert.doesNotMatch(code, /@\/lib\/ai\/|anthropic|@\/lib\/knowledge\/(analyze|generation|outline)/i, file)
+  }
 })

@@ -19,11 +19,13 @@ function load(relative, mocks = {}) {
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename })((id) => id in mocks ? mocks[id] : nodeRequire(id), loaded, loaded.exports)
   return loaded.exports
 }
-const registry = load('lib/knowledge/source-precedence.ts')
-const FAQ = registry.SOURCE_UPDATES[0].sourceId
+// Synthetic designation: the shipped registry is empty after the legacy cleanup, and the
+// mechanism must keep working for future finalized sources.
+const FAQ = '00000000-0000-4000-8000-00000000a001'
+const registry = { SOURCE_UPDATES: [{ sourceId: FAQ, reason: 'Test designation' }] }
 const OTHER = '00000000-0000-4000-8000-00000000a002'
 const topics = load('lib/knowledge/topics.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts'), '@/lib/rag/extract': {} })
-const { designatedUpdatePassages } = load('lib/rag/search.ts', {
+const { designatedUpdatePassages } = load('lib/rag/search.ts', { '@/lib/knowledge/rich-text': load('lib/knowledge/rich-text.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts') }), 
   'server-only': {},
   '@/lib/knowledge/source-precedence': registry,
   '@/lib/knowledge/topics': topics,
@@ -95,6 +97,8 @@ test('Draft and Archived sections are never considered, including for signed-in 
 })
 
 test('enrolled-student sections reach verified students only, not visitors or unverified users', async () => {
+  // Sections inherit their source's access, so the designated source itself is restricted here.
+  await db.query("update public.documents set visibility = 'authenticated' where id = $1", [FAQ])
   await section('Internal', 'Internal information.', { visibility: 'authenticated' })
   assert.equal((await designatedUpdatePassages(client())).length, 0)
   assert.equal((await designatedUpdatePassages(client('authenticated'))).length, 0)
@@ -104,6 +108,7 @@ test('enrolled-student sections reach verified students only, not visitors or un
   await db.query("insert into public.student_verifications (user_id, student_id, status, verified_at) values ($1, 'TEST-B002', 'verified', now())", [student])
   assert.equal((await designatedUpdatePassages(client('authenticated', student))).length, 1)
   await clear()
+  await db.query("update public.documents set visibility = 'public' where id = $1", [FAQ])
 })
 
 test('unpublishing, archiving a source, or deleting it removes authority without stale cached passages', async () => {
@@ -139,4 +144,18 @@ test('source updates beyond the first API page are retained independently of ful
 test('retrieval failures surface instead of silently serving potentially superseded guidance', async () => {
   const failed = { from: () => ({ select: () => ({ in: () => ({ neq: async () => ({ data: null, error: { message: 'offline' } }) }) }) }) }
   await assert.rejects(designatedUpdatePassages(failed), /Source update lookup failed: offline/)
+})
+
+test('the shipped registry designates no source (legacy FAQ removed) and then reads nothing', async () => {
+  const shipped = load('lib/knowledge/source-precedence.ts')
+  assert.deepEqual(shipped.SOURCE_UPDATES, [])
+  assert.ok(!fs.readFileSync(path.join(root, 'lib/knowledge/source-precedence.ts'), 'utf8').includes('4628df71-c802-46bf-8747-77e8a81a5d7b'))
+  const empty = load('lib/rag/search.ts', { '@/lib/knowledge/rich-text': load('lib/knowledge/rich-text.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts') }), 
+    'server-only': {},
+    '@/lib/knowledge/source-precedence': shipped,
+    '@/lib/knowledge/topics': topics,
+    '@/lib/supabase/server': { createClient: async () => { throw Error('no query expected') } },
+  })
+  const noQuery = { from: () => { throw Error('no query expected') } }
+  assert.deepEqual(await empty.designatedUpdatePassages(noQuery), [])
 })

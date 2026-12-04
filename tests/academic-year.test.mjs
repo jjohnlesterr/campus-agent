@@ -88,9 +88,12 @@ test('calendar lifecycle: active-only default, published history, replacement, u
 test('Library transition refuses missing content, then excludes legacy results while preserving sources', async () => {
   await save(second, 3, '# First Semester\nAugust 12: Registration closes')
   await asRole(db, 'authenticated', () => db.query('select public.set_active_academic_year($1)', [second]), { userId: admin })
+  // A legacy collection from before knowledge areas (new collections must name an area).
+  await db.exec('alter table public.knowledge_collections disable trigger enforce_area')
   const collection = (await db.query("insert into public.knowledge_collections(name) values ('Academic Calendar') returning id")).rows[0].id
+  await db.exec('alter table public.knowledge_collections enable trigger enforce_area')
   const category = (await db.query('select id from public.guideline_categories limit 1')).rows[0].id
-  const source = (await db.query("insert into public.documents(title,file_path,file_name,mime_type,file_size,status,collection_id) values ('Legacy Calendar','legacy-calendar.txt','legacy-calendar.txt','text/plain',25,'ready',$1) returning id", [collection])).rows[0].id
+  const source = (await db.query("insert into public.documents(title,file_path,file_name,mime_type,file_size,status,collection_id,visibility) values ('Legacy Calendar','legacy-calendar.txt','legacy-calendar.txt','text/plain',25,'ready',$1,'public') returning id", [collection])).rows[0].id
   await db.query("insert into public.document_chunks(document_id,chunk_index,content) values ($1,0,'August 4: Registration closes')", [source])
   await db.query("insert into public.guidelines(title,slug,category_id,source_document_id,content,status,visibility) values ('Registration','legacy-cal-registration',$1,$2,'August 4: Registration closes','published','public')", [category, source])
   const retire = () => asRole(db, 'authenticated', () => db.query('select public.retire_calendar_collection($1)', [collection]), { userId: admin })

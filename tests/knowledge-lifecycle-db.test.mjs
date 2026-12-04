@@ -52,7 +52,7 @@ function fakeClaude(request) {
 
 const locationMatch = load('lib/campus/location-match.ts')
 const withLocation = { '@/lib/campus/location-match': locationMatch }
-const search = load('lib/rag/search.ts', {
+const search = load('lib/rag/search.ts', { '@/lib/knowledge/rich-text': load('lib/knowledge/rich-text.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts') }), 
   '@/lib/knowledge/source-precedence': load('lib/knowledge/source-precedence.ts'),
   'server-only': {},
   '@/lib/knowledge/topics': load('lib/knowledge/topics.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts'), '@/lib/rag/extract': {} }),

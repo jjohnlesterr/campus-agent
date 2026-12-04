@@ -112,3 +112,43 @@ test('a bare place name is a location only on an exact match', () => {
     assert.ok(!r || r.kind === 'none', `"${q}" must not become a location`)
   }
 })
+
+test('Tagalog affixes and more student topics expand to the English terms sources use', () => {
+  const has = (q, ...words) => { const e = expandQuery(q); for (const w of words) assert.ok(e.includes(w), `"${q}" → ${e} should include ${w}`) }
+  const lacks = (q, ...words) => { const e = expandQuery(q); for (const w of words) assert.ok(!e.includes(w), `"${q}" → ${e} should not include ${w}`) }
+  has('Paano magpa-enroll?', 'enrollment')
+  has('Nag-drop ako ng subject, ano gagawin?', 'dropping', 'subject')
+  has('Magkano ang babayaran?', 'fee')
+  has('Saan kukuha ng TOR?', 'transcript', 'request')
+  has('Kailan ang finals?', 'schedule', 'examination')
+  has('Ilang absent ang allowed?', 'absences', 'attendance')
+  has('Nawala ang ID ko, paano magpapalit?', 'lost', 'replacement', 'identification')
+  has('May scholarship ba for iskolar?', 'scholarship')
+  has('When is the enrollment deadline?', 'schedule', 'enrollment')
+  // English words are left alone; nothing is added for unrelated questions.
+  assert.equal(expandQuery('Where is the library?'), 'Where is the library?')
+  lacks('What is the national service training program?', 'enrollment', 'fee')
+})
+
+test('retrieval audit fixes: misspellings, location, transport, credits, hours and fee questions', () => {
+  const has = (q, ...words) => { const e = expandQuery(q); for (const w of words) assert.ok(e.includes(w), `"${q}" → ${e} should include ${w}`) }
+  const lacks = (q, ...words) => { const e = expandQuery(q); for (const w of words) assert.ok(!e.includes(w), `"${q}" → ${e} should not include ${w}`) }
+  // One-letter misspellings of longer words still expand; short words stay exact.
+  has('is there an aplication fee', 'application', 'admission', 'fee')
+  has('magkano tution', 'tuition')
+  has('scholarshp available?', 'scholarship')
+  lacks('is there a fie', 'fee')
+  // "How much" asks for an amount: no payment-method terms. Paying words still add them.
+  lacks('magkano TOR', 'payment')
+  has('magkano TOR', 'fee', 'transcript')
+  has('paano magbayad ng installment', 'payment')
+  // Dean's List is not Latin honors; Latin honors keep their terms.
+  has("dean's list requirements", 'dean', 'list')
+  lacks("dean's list requirements", 'graduation')
+  has('requirements for latin honors', 'honors', 'graduation')
+  has('saan matatagpuan ang WUP', 'located', 'location')
+  has('how to commute to WUP', 'transportation')
+  has('crediting of subjects from other school', 'credited', 'evaluation')
+  has('office hours ng university', 'operating')
+  assert.equal(expandQuery('Where is the library?'), 'Where is the library?')
+})

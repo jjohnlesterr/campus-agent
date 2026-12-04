@@ -17,6 +17,7 @@ function load(relative, mocks = {}) {
 }
 const tables = load('lib/knowledge/tables.ts')
 const topics = load('lib/knowledge/topics.ts', { '@/lib/knowledge/tables': tables })
+const qa = load('lib/knowledge/qa.ts', { '@/lib/knowledge/tables': tables, '@/lib/knowledge/topics': topics })
 const sources = load('lib/sources.ts')
 const sourceId = '12345678-1234-4234-8234-123456789abc'
 const sections = [
@@ -74,14 +75,15 @@ function database(snapshot = { source: { id: sourceId, title: 'Student Handbook'
       return query
     },
   }
-  const generation = load('lib/knowledge/generation.ts', { 'server-only': {}, '@/lib/knowledge/topics': topics, '@/lib/sources': sources })
-  const actions = load('app/admin/knowledge/actions.ts', {
+  const generation = load('lib/knowledge/generation.ts', { 'server-only': {}, '@/lib/knowledge/topics': topics, '@/lib/knowledge/qa': qa, '@/lib/sources': sources })
+  const actions = load('app/admin/knowledge/actions.ts', { '@/lib/knowledge/rich-text': load('lib/knowledge/rich-text.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts') }), '@/lib/rag/ingest': { ingestDocument: async () => ({ ok: true, pages: 1, chunks: 1, embedded: 0, texts: [] }) }, 
     'next/cache': { revalidatePath: () => {} }, 'next/navigation': { redirect: (to) => { state.redirectedTo = to } },
     '@/lib/auth': { requireAdmin: async () => { if (options.authFailure) throw Error('Unauthorized') } },
     '@/lib/supabase/server': { createClient: async () => db }, '@/lib/knowledge/topics': topics, '@/lib/sources': sources,
+    '@/lib/knowledge/collection-area': load('lib/knowledge/collection-area.ts', { 'server-only': {}, '@/lib/verification-format': load('lib/verification-format.ts') }),
   })
   const analyze = load('lib/knowledge/analyze.ts', {
-    'server-only': {}, '@/lib/knowledge/generation': generation, '@/lib/knowledge/topics': topics, '@/lib/sources': sources,
+    'server-only': {}, '@/lib/knowledge/generation': generation, '@/lib/knowledge/topics': topics, '@/lib/knowledge/qa': qa, '@/lib/sources': sources,
     '@/lib/rag/ingest': { ingestDocument: async () => options.ingestResult ?? { ok: true, pages: 4, chunks: 4, embedded: 0, texts: options.texts ?? [] } },
     '@/lib/knowledge/outline': { outlineSource: async (title, lines) => { state.outlineLines = lines; return options.outline ?? null } },
     '@/lib/ai/anthropic': { CLAUDE_MODEL: 'test-model', getAnthropic: () => ({ messages: { parse: async (request) => {
@@ -90,7 +92,7 @@ function database(snapshot = { source: { id: sourceId, title: 'Student Handbook'
       return { stop_reason: 'end_turn', parsed_output: options.claudeOutput }
     } } }) },
   })
-  return { state, db, ...generation, ...actions, ...analyze }
+  return { state, db, options, ...generation, ...actions, ...analyze }
 }
 const categoryId = '32345678-1234-4234-8234-123456789abc'
 function edits(guide) {
@@ -218,7 +220,7 @@ test('invalid bulk requests do not write, and failed status updates do not repor
   assert.equal(result.ok, false); assert.match(result.error, /try again/)
   assert(failing.state.guides.every(g => g.status === 'draft'))
 })
-const library = load('lib/knowledge/library.ts')
+const library = load('lib/knowledge/library.ts', { '@/lib/sources': sources })
 test('library tabs are All / Published / Drafts / Archived, with safe defaults for old links', () => {
   assert.deepEqual(library.LIBRARY_TABS.map(t => t.value), ['all', 'published', 'draft', 'archived'])
   assert.equal(library.libraryTab('draft'), 'draft'); assert.equal(library.libraryTab(['draft']), 'all'); assert.equal(library.libraryTab('bogus'), 'all')
@@ -298,13 +300,13 @@ test('existing manual entries publish without a source review or page reference'
   const saved = await saveGuide({ ...edits({ ...created, source_reference: JSON.stringify({ version: 1, topic: 't', chunkIds: [], pages: [1] }) }), pages: [], referenceNote: 'Registrar memo', intent: 'published', reviewed: false })
   assert.equal(saved.ok, true); assert.equal(created.status, 'published'); assert.equal(created.source_reference, 'Registrar memo')
 })
-test('text-source sections need no page reference; PDF sections still do', async () => {
-  for (const [mime, ok] of [['text/plain', true], ['application/pdf', false]]) {
+test('text-source and admin-written sections need no page reference; extracted PDF sections still do', async () => {
+  for (const [mime, slug, ok] of [['text/plain', 'source-' + sourceId + '-0123456789abcdef01234567', true], ['application/pdf', 'enrollment-written-by-admin', true], ['application/pdf', 'source-' + sourceId + '-0123456789abcdef01234567', false]]) {
     const { state, saveGuide } = database({ source: { id: sourceId, title: 'Enrollment note', status: 'ready', mime_type: mime }, chunks: [] })
-    const section = { id: '22345678-1234-4234-8234-000000000098', title: 'Enrollment', status: 'draft', source_document_id: sourceId, source_reference: JSON.stringify({ version: 1, topic: 'enrollment', chunkIds: [], pages: [] }), updated_at: '2026-10-02T00:00:00.000Z' }
+    const section = { id: '22345678-1234-4234-8234-000000000098', title: 'Enrollment', slug, status: 'draft', source_document_id: sourceId, source_reference: JSON.stringify({ version: 1, topic: 'enrollment', chunkIds: [], pages: [] }), updated_at: '2026-10-02T00:00:00.000Z' }
     state.guides.push(section)
     const result = await saveGuide({ ...edits(section), pages: [], intent: 'draft' })
-    assert.equal(result.ok, ok, mime)
+    assert.equal(result.ok, ok, mime + ' ' + slug)
     if (!ok) assert.match(result.error, /page reference/)
   }
 })
@@ -320,7 +322,7 @@ test('a text source is organized into Draft sections like a PDF, without page re
   assert(state.guides.every(g => g.status === 'draft' && g.source_document_id === sourceId))
   assert(state.guides.every(g => topics.readGuideReference(g.source_reference).pages.length === 0))
 })
-const search = load('lib/rag/search.ts', { '@/lib/knowledge/source-precedence': load('lib/knowledge/source-precedence.ts'), 'server-only': {}, '@/lib/knowledge/topics': topics, '@/lib/supabase/server': { createClient: async () => { throw Error('use the passed client') } } })
+const search = load('lib/rag/search.ts', { '@/lib/knowledge/rich-text': load('lib/knowledge/rich-text.ts', { '@/lib/knowledge/tables': load('lib/knowledge/tables.ts') }),  '@/lib/knowledge/source-precedence': load('lib/knowledge/source-precedence.ts'), 'server-only': {}, '@/lib/knowledge/topics': topics, '@/lib/supabase/server': { createClient: async () => { throw Error('use the passed client') } } })
 test('retrieval cites the source title and preserved pages, or the manual entry and its note', async () => {
   const rows = [
     { section_id: 'a', title: 'Graduation honors', source_id: sourceId, source_title: 'Information WUP', source_reference: JSON.stringify({ version: 1, topic: 'graduation honors', chunkIds: [], pages: [1, 2] }), content: 'Honors text', rank: 2 },
@@ -679,4 +681,38 @@ test('bulk publish skips sections of an archived source (the section editor alre
   assert.equal((await setGuideStatuses([state.guides[0].id], 'published')).updated, 1)
   state.source.status = 'archived'
   assert.equal((await setGuideStatuses([state.guides[0].id], 'draft')).updated, 1)
+})
+
+test('a numbered Q&A source becomes one Draft per question without a Claude outline; re-analysis adds no duplicates and keeps Published and edited sections', async () => {
+  const text = (fee) => [
+    'General Information', '',
+    '1. Where is the campus?', 'The campus is on Mabini Extension, Cabanatuan City.', '',
+    '2. How do I enroll?', 'Follow these steps:', '1. Fill out the enrollment form.', '2. Pay the fees at the Cashier.', '',
+    '3. How much is the tuition fee?', '| Item | Fee |', '| --- | --- |', `| Tuition per unit | ${fee} |`,
+  ].join('\n')
+  const source = { id: sourceId, title: 'General Information', status: 'ready', mime_type: 'text/plain', visibility: 'authenticated' }
+  const run = database({ source, chunks: [] }, { allowSourceUpdates: true, texts: [text('₱1,250.00')], claudeFailure: true })
+  const first = await run.analyzeSource(run.db, sourceId)
+  assert.equal(first.ok, true)
+  assert.equal(run.state.outlineLines, undefined, 'no Claude outline call decides the sections')
+  assert.deepEqual(first.structure, { questions: 3, sections: 3, issues: [] })
+  assert.deepEqual(run.state.guides.map(g => g.title), ['Where is the campus?', 'How do I enroll?', 'How much is the tuition fee?'])
+  assert.deepEqual(run.state.guides.map(g => g.source_order), [1, 2, 3])
+  assert(run.state.guides.every(g => g.status === 'draft' && g.visibility === 'authenticated'), 'Drafts only, with the source access')
+  assert.equal(run.state.guides[1].content, 'Follow these steps:\n1. Fill out the enrollment form.\n2. Pay the fees at the Cashier.')
+  assert.equal(run.state.guides[2].content, '| Item | Fee |\n| --- | --- |\n| Tuition per unit | ₱1,250.00 |')
+
+  // The admin publishes question 1 and edits question 2; the source's fee then changes.
+  Object.assign(run.state.guides[0], { status: 'published' })
+  Object.assign(run.state.guides[1], { content: 'Edited by the admin.' })
+  const [published, edited] = structuredClone(run.state.guides.slice(0, 2))
+  run.options.texts = [text('₱1,300.00')]
+  const again = await run.analyzeSource(run.db, sourceId)
+  assert.equal(again.ok, true)
+  assert.equal(again.created, 0, 'no duplicate drafts')
+  assert.equal(again.refreshed, 1, 'only the unedited draft takes the new text')
+  assert.equal(run.state.guides.length, 3)
+  assert.deepEqual(run.state.guides[0], published, 'Published section untouched')
+  assert.equal(run.state.guides[1].content, edited.content, 'edited draft kept')
+  assert.match(run.state.guides[2].content, /₱1,300\.00/)
 })

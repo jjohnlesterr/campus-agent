@@ -4,6 +4,18 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { after, before, test } from 'node:test'
 import { applyMigration, asRole, migratedDb } from './support/migrated-db.mjs'
+import { createRequire } from 'node:module'
+import ts from 'typescript'
+
+// The app's real query expansion (pure TypeScript, no server imports beyond normalize).
+const requireFrom = createRequire(import.meta.url)
+function loadTs(rel, mocks = {}) {
+  const code = ts.transpileModule(fs.readFileSync(new URL('../' + rel, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const loaded = { exports: {} }
+  new Function('require', 'module', 'exports', code)((id) => (id in mocks ? mocks[id] : requireFrom(id)), loaded, loaded.exports)
+  return loaded.exports
+}
+const { expandQuery } = loadTs('lib/ai/query-expansion.ts', { '@/lib/campus/location-match': loadTs('lib/campus/location-match.ts') })
 
 const SOURCE_TITLES = '20261023120000_search_knowledge_source_titles.sql'
 const ROLLBACK = new URL('../supabase/rollbacks/20261023120000_search_knowledge_source_titles.down.sql', import.meta.url)
@@ -127,7 +139,8 @@ test('sections of an archived source are not returned, and the archived title ad
 })
 
 test('enrolled-student sections are hidden from visitors and unverified users, and found for verified students', async () => {
-  const src = await source('Internal Kappa Procedures')
+  // Sections inherit their source's access, so the restricted section has a restricted source.
+  const src = await source('Internal Kappa Procedures', { visibility: 'authenticated' })
   const id = await section('Kappa clearance', 'Kappa clearance is signed by the dean.', { sourceId: src, visibility: 'authenticated' })
   assert.ok(!(await search('kappa clearance')).some((h) => h.section_id === id))
   assert.ok(!(await search('kappa clearance', { role: 'authenticated' })).some((h) => h.section_id === id))
@@ -143,6 +156,17 @@ test('irrelevant questions match nothing, and a shared source-title word never o
   const hits = await search('sigma uniform')
   assert.equal(hits[0].section_id, answer)
   assert.ok(hits[0].rank > hits[1].rank)
+})
+
+test('keyword search works without embeddings: a Filipino question, expanded, finds the English section', async () => {
+  // No OpenAI key in tests: sections have no vectors and search_knowledge is pure full-text.
+  const { rows } = await db.query("select count(*)::int as n from public.document_chunks where embedding is not null")
+  assert.equal(rows[0].n, 0)
+  const src = await source('Omicron Registrar Guide')
+  const id = await section('Omicron enrollment procedure', 'Enrollment and registration for new students: submit the omicron form to the Registrar.', { sourceId: src })
+  const question = 'Paano magpa-enroll sa omicron?'
+  assert.ok(expandQuery(question).includes('enrollment'))
+  assert.equal((await search(expandQuery(question)))[0]?.section_id, id)
 })
 
 test('manual entries (no source) are searched exactly as before', async () => {

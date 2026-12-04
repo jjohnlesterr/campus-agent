@@ -106,10 +106,14 @@ test('clearing the editor saves empty content and removes old searchable chunks'
   assert.deepEqual(s.saves[0].chunks, [])
 })
 
-test('embedding or revision failures preserve the saved calendar and surface an error', async () => {
+test('an embeddings failure still saves the calendar text for keyword search; revision conflicts surface an error', async () => {
   const embedding = setup({ embeddings: true, embeddingFailure: true })
-  assert.equal((await embedding.actions.saveCalendar({ id, revision: 0, content: 'August 12: Registration closes' })).ok, false)
-  assert.equal(embedding.saves.length, 0)
+  const saved = await embedding.actions.saveCalendar({ id, revision: 0, content: 'August 12: Registration closes' })
+  assert.equal(saved.ok, true)
+  assert.equal(saved.calendar.embedded_chunks, 0)
+  assert.ok(saved.calendar.indexed_chunks > 0)
+  assert.equal(embedding.saves.length, 1)
+  assert.ok(embedding.saves[0].chunks.every(c => c.embedding === null))
   const conflict = setup({ failSave: true })
   const result = await conflict.actions.saveCalendar({ id, revision: 0, content: 'August 12: Registration closes' })
   assert.equal(result.ok, false)

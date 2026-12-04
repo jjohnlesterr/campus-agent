@@ -381,3 +381,18 @@ test('announcement answers show 3 by default, or the number asked for, fetched w
   assert.equal((await run('Show more announcements')).answer.sources.length, 6)
   assert.equal((await run('Show all announcements')).answer.sources.length, 10, 'show all still stops at 10, with the View all link')
 })
+
+test('Announcements are retired from the active product: no navigation, routes redirect, records are kept', async () => {
+  for (const file of ['components/admin/admin-sidebar.tsx', 'components/student/student-shell.tsx', 'app/admin/page.tsx']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /\/announcements\b/, file)
+  }
+  const config = fs.readFileSync(path.join(root, 'next.config.ts'), 'utf8')
+  for (const route of ['/admin/announcements', '/admin/announcements/:path*', '/app/announcements', '/app/announcements/:path*']) {
+    assert.ok(config.includes(`source: "${route}"`), route)
+  }
+  assert.doesNotMatch(config, /destination: "\/(?:admin|app)\/announcements"/, 'nothing redirects into the retired pages')
+  // Historical records are preserved: no migration drops or deletes announcements.
+  for (const file of fs.readdirSync(path.join(root, 'supabase/migrations'))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, 'supabase/migrations', file), 'utf8'), /drop\s+table\s+(?:if\s+exists\s+)?public\.announcements|delete\s+from\s+public\.announcements/i, file)
+  }
+})

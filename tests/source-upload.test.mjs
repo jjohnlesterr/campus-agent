@@ -52,7 +52,7 @@ function pdfFixture() {
 }
 
 function database(options = {}) {
-  const state = { doc: null, removed: [], chunks: [], updates: [], inserts: 0 }
+  const state = { doc: null, removed: [], chunks: [], updates: [], inserts: 0, collection: null, collectionInserts: [] }
   const blob = options.blob ?? new Blob([pdfFixture()], { type: sources.PDF })
   const db = {
     storage: { from: () => ({
@@ -64,6 +64,7 @@ function database(options = {}) {
       let operation = 'select', value
       const query = {
         select() { return query }, eq() { return query }, neq() { return query }, in() { return query }, is() { return query },
+        not() { return query }, order() { return query }, limit() { return query },
         insert(v) { operation = 'insert'; value = v; return query },
         update(v) { operation = 'update'; value = v; return query },
         delete() { operation = 'delete'; return query },
@@ -71,7 +72,13 @@ function database(options = {}) {
         then(resolve, reject) { return Promise.resolve(execute()).then(resolve, reject) },
       }
       function execute() {
-        if (operation === 'select' && table === 'knowledge_collections') return { data: options.collection ?? null, error: null }
+        if (operation === 'select' && table === 'knowledge_collections') return { data: options.collection ?? state.collection, error: null }
+        if (operation === 'insert' && table === 'knowledge_collections') {
+          state.collectionInserts.push(value)
+          if (options.collectionInsertError) return { data: null, error: options.collectionInsertError }
+          state.collection = { id: '12345678-1234-4234-8234-0000000000cc', ...value }
+          return { data: state.collection, error: null }
+        }
         if (operation === 'select') return { data: state.doc, error: options.lookupError ?? null }
         if (operation === 'insert' && table === 'documents') {
           state.inserts++
@@ -113,6 +120,8 @@ function database(options = {}) {
     '@/lib/knowledge/analyze': analyze, '@/lib/sources': sources,
     '@/lib/knowledge/source-order': load('lib/knowledge/source-order.ts', { 'server-only': {} }),
     '@/lib/supabase/server': { createClient: async () => db },
+    '@/lib/knowledge/collection-area': load('lib/knowledge/collection-area.ts', { 'server-only': {}, '@/lib/verification-format': load('lib/verification-format.ts') }),
+    '@/lib/knowledge/areas': load('lib/knowledge/areas.ts'),
   })
   const input = { title: 'Upload test', sourceType: 'policy', filePath: uploadPath, fileName: 'test.pdf', fileSize: blob.size }
   return { state, input, ...actions }
@@ -158,6 +167,22 @@ test('Knowledge Library uploads are PDF only: PNG and JPEG files are rejected an
     assert.equal(state.chunks.length, 0)
   }
   assert.deepEqual(sources.acceptedMimeTypes(), ['application/pdf'])
+})
+
+test('a new source takes the knowledge area access of its collection; legacy and uncategorized uploads start restricted', async () => {
+  const collectionId = '12345678-1234-4234-8234-123456789abd'
+  for (const [collection, expected] of [
+    [{ name: 'Admission and Application', access_area: 'public' }, 'public'],
+    [{ name: 'Academic Policies', access_area: 'authenticated' }, 'authenticated'],
+    [{ name: 'Old Handbook', access_area: null }, 'authenticated'],
+  ]) {
+    const upload = database({ collection })
+    assert.equal((await upload.registerSource({ ...upload.input, collectionId })).ok, true)
+    assert.equal(upload.state.doc.visibility, expected, collection.name)
+  }
+  const loose = database()
+  assert.equal((await loose.registerSource(loose.input)).ok, true)
+  assert.equal(loose.state.doc.visibility, 'authenticated')
 })
 
 test('a collection whose name implies a source type sets it; otherwise the chosen type is required', async () => {
@@ -323,4 +348,98 @@ test('editing source details changes only the title and description', async () =
   const updates = state.updates.length
   assert.equal((await updateSourceDetails(id, { title: '   ', description: 'x' })).ok, false)
   assert.equal(state.updates.length, updates)
+})
+
+// Add information: one form per knowledge area. No category or document type is asked for.
+const GENERAL = { id: '12345678-1234-4234-8234-0000000000aa', name: 'General University Information', access_area: 'public' }
+const pdfInfo = (blob) => ({ title: 'Admission Requirements', description: ' Requirements for new applicants. ', filePath: uploadPath, fileName: 'admission.pdf', fileSize: blob.size })
+
+test('Add information (PDF) files into the area\'s existing internal category with its access, as an Uploaded "other" document', async () => {
+  const upload = database({ collection: GENERAL })
+  const result = await upload.registerInformation({ area: 'public', ...pdfInfo(new Blob([pdfFixture()])) })
+  assert.equal(result.ok, true)
+  assert.equal(upload.state.collectionInserts.length, 0, 'the existing General University Information category is reused')
+  assert.equal(upload.state.doc.collection_id, GENERAL.id)
+  assert.equal(upload.state.doc.visibility, 'public')
+  assert.equal(upload.state.doc.document_type, 'other')
+  assert.equal(upload.state.doc.status, 'uploaded', 'nothing is analyzed or published on save')
+  assert.equal(upload.state.doc.description, 'Requirements for new applicants.')
+})
+
+test('the first information in an empty area creates one internal category named after the area', async () => {
+  const upload = database()
+  assert.equal((await upload.registerInformation({ area: 'authenticated', ...pdfInfo(new Blob([pdfFixture()])) })).ok, true)
+  assert.deepEqual(upload.state.collectionInserts.map((c) => [c.name, c.access_area]), [['Enrolled Student Information', 'authenticated']])
+  assert.equal(upload.state.doc.collection_id, '12345678-1234-4234-8234-0000000000cc')
+  assert.equal(upload.state.doc.visibility, 'authenticated')
+})
+
+test('a failed PDF save leaves no file and no record; an invalid area is refused', async () => {
+  const blob = new Blob([pdfFixture()])
+  const insertFails = database({ collection: GENERAL, insertError: { message: 'insert failed' } })
+  assert.equal((await insertFails.registerInformation({ area: 'public', ...pdfInfo(blob) })).ok, false)
+  assert.deepEqual(insertFails.state.removed, [uploadPath])
+
+  const noCategory = database({ collectionInsertError: { code: '42501', message: 'denied' } })
+  assert.equal((await noCategory.registerInformation({ area: 'authenticated', ...pdfInfo(blob) })).ok, false)
+  assert.deepEqual(noCategory.state.removed, [uploadPath])
+  assert.equal(noCategory.state.inserts, 0)
+
+  const badArea = database({ collection: GENERAL })
+  assert.equal((await badArea.registerInformation({ area: 'everyone', ...pdfInfo(blob) })).ok, false)
+  assert.equal(badArea.state.inserts, 0)
+  assert.deepEqual(badArea.state.removed, [uploadPath])
+})
+
+const REQUEST = '12345678-1234-4234-8234-0000000000dd'
+const textInfo = { area: 'authenticated', requestId: REQUEST, title: 'Grading System', description: '', content: '## Passing grade\nThe passing grade is 3.00.\n\n## INC\nComplete within one year.', referenceLabel: 'Student Handbook 2026, p. 12', sourceUrl: '' }
+
+test('Add information (text) stores the text unchanged in the area with its access; a repeated submission returns the same entry', async () => {
+  const text = database()
+  const first = await text.addTextInformation(textInfo)
+  assert.equal(first.ok, true)
+  assert.equal(text.state.doc.file_path, `sources/${REQUEST}.txt`)
+  assert.equal(text.state.doc.mime_type, 'text/plain')
+  assert.equal(text.state.doc.visibility, 'authenticated')
+  assert.equal(text.state.doc.document_type, 'other')
+  assert.equal(text.state.doc.status, 'uploaded')
+  assert.equal(text.state.doc.reference_label, 'Student Handbook 2026, p. 12')
+  assert.equal(await text.state.uploaded.file.text(), textInfo.content.trim())
+  const again = await text.addTextInformation(textInfo)
+  assert.deepEqual(again, first, 'double submit → same document')
+  assert.equal(text.state.inserts, 1)
+  assert.equal(text.state.collectionInserts.length, 1)
+})
+
+test('Add information (text) validates title and content, and removes the text file if the record fails', async () => {
+  const text = database({ collection: GENERAL })
+  assert.deepEqual(await text.addTextInformation({ ...textInfo, title: ' ' }), { ok: false, error: 'Enter a title (at least 2 characters).' })
+  assert.deepEqual(await text.addTextInformation({ ...textInfo, content: '   ' }), { ok: false, error: 'Add the information text (at least 10 characters).' })
+  assert.equal(text.state.inserts, 0)
+  const fails = database({ collection: GENERAL, insertError: { message: 'insert failed' } })
+  assert.equal((await fails.addTextInformation({ ...textInfo, area: 'public' })).ok, false)
+  assert.deepEqual(fails.state.removed, [`sources/${REQUEST}.txt`])
+})
+
+const MANUAL_REQUEST = '12345678-1234-4234-8234-0000000000ee'
+test('Add information (write sections) creates a Ready entry with no file to analyze; a repeated submission returns the same entry', async () => {
+  const manual = database()
+  const info = { area: 'public', requestId: MANUAL_REQUEST, title: 'Admission FAQ', description: 'Common admission questions' }
+  const first = await manual.addManualInformation(info)
+  assert.equal(first.ok, true)
+  assert.equal(manual.state.doc.status, 'ready', 'nothing to extract')
+  assert.equal(manual.state.doc.file_name, 'manual-information.txt')
+  assert.equal(manual.state.doc.mime_type, 'text/plain')
+  assert.equal(manual.state.doc.visibility, 'public')
+  assert.equal(await manual.state.uploaded.file.text(), 'Admission FAQ\n\nCommon admission questions')
+  assert.deepEqual(await manual.addManualInformation(info), first)
+  assert.equal(manual.state.inserts, 1)
+  assert.deepEqual(await manual.addManualInformation({ ...info, requestId: '12345678-1234-4234-8234-0000000000ef', title: ' ' }), { ok: false, error: 'Enter a title (at least 2 characters).' })
+})
+
+test('manual information is recognized by its reserved file name only', () => {
+  const sourcesLib = load('lib/sources.ts')
+  assert.equal(sourcesLib.isManualEntry({ mime_type: 'text/plain', file_name: 'manual-information.txt' }), true)
+  assert.equal(sourcesLib.isManualEntry({ mime_type: 'text/plain', file_name: 'Grading-System.txt' }), false)
+  assert.equal(sourcesLib.isManualEntry({ mime_type: 'application/pdf', file_name: 'manual-information.txt' }), false)
 })
