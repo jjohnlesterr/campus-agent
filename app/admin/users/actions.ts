@@ -210,7 +210,8 @@ export async function setAccountActive(id: string, active: boolean): Promise<Acc
 /**
  * Permanently deletes the Supabase Auth user. The profile and the user's own conversations
  * are removed by the existing ON DELETE CASCADE; records they don't own (e.g. sources an
- * admin uploaded) only lose their link. Nothing else is deleted.
+ * admin uploaded) only lose their link. Their profile photos are removed from storage;
+ * nothing else is deleted.
  */
 export async function deleteAccount(id: string): Promise<AccountActionResult> {
   const user = await managedAccount(id)
@@ -222,6 +223,13 @@ export async function deleteAccount(id: string): Promise<AccountActionResult> {
   if (error) {
     console.error("deleteAccount: auth delete failed", error.code)
     return { ok: false, error: "The account could not be deleted. Please try again." }
+  }
+  // Best effort: remove the deleted user's profile photos (only their own avatars folder).
+  const { data: photos } = await admin.storage.from("avatars").list(id, { limit: 100 })
+  const paths = (photos ?? []).map((f) => `${id}/${f.name}`)
+  if (paths.length > 0) {
+    const { error: storageError } = await admin.storage.from("avatars").remove(paths)
+    if (storageError) console.error("deleteAccount: avatar cleanup failed", storageError.message)
   }
   revalidate()
   return { ok: true, message: "Account deleted." }
