@@ -26,7 +26,7 @@ const profiles = {
   [OTHER_ADMIN]: { id: OTHER_ADMIN, role: 'admin', full_name: 'Other', email: 'other@example.edu', deactivated_at: null },
 }
 
-function setup({ sent = { ok: true } } = {}) {
+function setup({ sent = { ok: true }, photos = [] } = {}) {
   const calls = []
   const session = {
     from: () => ({ select: () => ({ eq: (_k, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null }) }) }) }),
@@ -40,6 +40,12 @@ function setup({ sent = { ok: true } } = {}) {
       },
     },
     from: () => ({ update: (values) => ({ eq: async (_k, id) => { calls.push(['profiles.update', id, values]); return { error: null } } }) }),
+    storage: {
+      from: (bucket) => ({
+        list: async (folder) => { calls.push(['storage.list', bucket, folder]); return { data: photos.map((name) => ({ name })), error: null } },
+        remove: async (paths) => { calls.push(['storage.remove', bucket, paths]); return { data: [], error: null } },
+      }),
+    },
   }
   const emails = []
   const actions = load('app/admin/users/actions.ts', {
@@ -91,5 +97,11 @@ test('deactivate bans the Auth user and marks the profile; reactivate undoes bot
 test('delete removes only the target Auth user (profile rows follow by cascade)', async () => {
   const { deleteAccount, calls } = setup()
   assert.deepEqual(await deleteAccount(USER), { ok: true, message: 'Account deleted.' })
-  assert.deepEqual(calls, [['deleteUser', USER]])
+  assert.deepEqual(calls, [['deleteUser', USER], ['storage.list', 'avatars', USER]])
+})
+
+test("delete also removes the deleted user's own profile photos, and nothing else", async () => {
+  const { deleteAccount, calls } = setup({ photos: ['a.webp', 'b.webp'] })
+  assert.deepEqual(await deleteAccount(USER), { ok: true, message: 'Account deleted.' })
+  assert.deepEqual(calls.at(-1), ['storage.remove', 'avatars', [`${USER}/a.webp`, `${USER}/b.webp`]])
 })

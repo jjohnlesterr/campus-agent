@@ -1,10 +1,11 @@
 import type { Metadata } from "next"
 
 import { PageHeader } from "@/components/shared/page-header"
+import { AvatarManager } from "@/components/student/avatar-manager"
 import { ProfileForm } from "@/components/student/profile-form"
 import { StudentVerification } from "@/components/student/student-verification"
-import { UserAvatar } from "@/components/student/user-avatar"
 import { requireProfile } from "@/lib/auth"
+import { signAvatar } from "@/lib/avatars"
 import { getBranding } from "@/lib/branding"
 import { formatDate } from "@/lib/datetime"
 import { getDepartments, getPrograms } from "@/lib/departments"
@@ -15,14 +16,25 @@ export const metadata: Metadata = { title: "Profile — WupAgent" }
 
 export default async function ProfilePage() {
   const profile = await requireProfile()
-  const [departments, programs, verification, { timezone }] = await Promise.all([
+  const db = await createClient()
+  const [allDepartments, programs, verification, avatarUrl, { timezone }] = await Promise.all([
     getDepartments(),
     getPrograms(),
-    createClient().then((db) => getMyVerification(db, profile.id)),
+    getMyVerification(db, profile.id),
+    signAvatar(db, profile.avatar_url),
     getBranding(),
   ])
+  // Only published departments are offered; names are looked up across all of them.
+  const departments = allDepartments.filter((d) => d.is_published).map(({ id, name }) => ({ id, name }))
+  const departmentName = (id: string | null) => allDepartments.find((d) => d.id === id)?.name ?? null
+  const programName = (id: string | null) => programs.find((p) => p.id === id)?.name ?? null
+
   const name = profile.full_name?.trim() || profile.email || "Account"
   const date = (iso: string | null) => (iso ? formatDate(iso, timezone, { month: "long", day: "numeric", year: "numeric" }) : "")
+  // Department / program saved on the account earlier (kept in the database) only prefill a
+  // first verification request. Self-registered users have intended_*; legacy accounts theirs.
+  const profileDepartmentId = profile.intended_department_id ?? profile.department_id ?? ""
+  const profileProgramId = profile.intended_department_id ? (profile.intended_program_id ?? "") : (profile.program_id ?? "")
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
@@ -30,32 +42,22 @@ export default async function ProfilePage() {
 
       <section aria-labelledby="personal-heading" className="mt-8 rounded-xl border bg-background p-5 sm:p-6">
         <h2 id="personal-heading" className="text-lg font-semibold tracking-tight">Personal Information</h2>
-        <div className="mt-5 flex items-center gap-4">
-          <UserAvatar name={name} size="lg" />
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{name}</p>
-            <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Your sign-in email. It is not changed by student verification.</p>
-          </div>
+        <div className="mt-5">
+          <AvatarManager name={name} email={profile.email} avatarUrl={avatarUrl} />
         </div>
         <div className="mt-6 border-t pt-6">
-          <ProfileForm
-            departments={departments}
-            programs={programs}
-            values={{
-              full_name: profile.full_name ?? "",
-              user_type: profile.user_type ?? "",
-              intended_department_id: profile.intended_department_id ?? "",
-              intended_program_id: profile.intended_program_id ?? "",
-            }}
-          />
+          <ProfileForm values={{ full_name: profile.full_name ?? "" }} />
         </div>
       </section>
 
       <div className="mt-6">
         <StudentVerification
-          verification={verification}
+          verification={{ ...verification, departmentName: departmentName(verification.departmentId), programName: programName(verification.programId) }}
           formatDate={{ submittedAt: date(verification.submittedAt), verifiedAt: date(verification.verifiedAt), expiresAt: date(verification.expiresAt) }}
+          departments={departments}
+          programs={programs}
+          profileDepartmentId={profileDepartmentId}
+          profileProgramId={profileProgramId}
         />
       </div>
     </div>
