@@ -24,8 +24,13 @@ export async function saveCalendar(input: { id: string; revision: number; conten
   const chunks = published ? chunkAcademicCalendar(input.content, academicYearInText(input.content, year.label)) : []
   let vectors: number[][] | null = null
   if (chunks.length && embeddingsAvailable()) {
+    // Embeddings are optional: keyword search covers the calendar, so a provider failure
+    // saves the text without vectors instead of blocking the save.
     try { vectors = await embedTexts(chunks.map(c => c.content)) }
-    catch { return { ok: false, error: "Embedding failed. Your saved calendar is unchanged. Please retry." } }
+    catch (error) {
+      console.warn("Academic calendar: embeddings skipped", error instanceof Error ? error.message : "unknown error")
+      vectors = null
+    }
   }
   const { error } = await db.rpc("save_academic_calendar", {
     year_id: input.id, expected_revision: input.revision, original_text: input.content, publish: published,
