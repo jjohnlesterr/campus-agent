@@ -167,7 +167,11 @@ export async function setConversationPinned(
     .select("id")
     .maybeSingle()
   if (error || !data) {
-    if (isMissingSchema(error)) return { ok: false, error: "Pinning isn't available yet." }
+    if (isMissingSchema(error)) {
+      // conversations.pinned_at comes from migration 20261204120000_student_verification_and_access.
+      console.error("setConversationPinned: conversations.pinned_at is missing; apply the pending database migrations", error?.code)
+      return { ok: false, error: "Pinning isn't available yet." }
+    }
     if (error) console.error("setConversationPinned failed", error.code, error.message)
     return { ok: false, error: "This conversation could not be updated. Please try again." }
   }

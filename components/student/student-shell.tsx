@@ -39,7 +39,7 @@ const NAV = [
 ]
 
 /** Display name (or email), and the email (or "Account") as the second line. */
-type ShellUser = { name: string; detail: string }
+type ShellUser = { name: string; detail: string; avatarUrl?: string | null }
 type ShellConversation = { id: string; title: string; pinned?: boolean }
 type Conversation = { id: string; title: string; pinned: boolean }
 
@@ -391,12 +391,12 @@ function ProfileMenu({ user, assistantName, collapsed, onNavigate }: { user: She
         {collapsed ? (
           <RailTip label={user.name}>
             <MenuPrimitive.Trigger aria-label={`Account menu for ${user.name}`} className={cn("rounded-full p-1 transition-colors hover:bg-muted", focusRing)}>
-              <UserAvatar name={user.name} />
+              <UserAvatar name={user.name} src={user.avatarUrl} />
             </MenuPrimitive.Trigger>
           </RailTip>
         ) : (
           <div className="flex h-12 items-center gap-2.5 rounded-md pr-0.5 pl-1.5">
-            <UserAvatar name={user.name} />
+            <UserAvatar name={user.name} src={user.avatarUrl} />
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-sm font-semibold">{user.name}</span>
               <span className="truncate text-xs text-muted-foreground" title={user.detail}>
@@ -411,6 +411,13 @@ function ProfileMenu({ user, assistantName, collapsed, onNavigate }: { user: She
         <MenuPrimitive.Portal>
           <MenuPrimitive.Positioner side={collapsed ? "right" : "top"} align="end" sideOffset={8} collisionPadding={8} className="z-50">
             <MenuPrimitive.Popup className={menuPopup}>
+              <div className="mb-1 flex items-center gap-2.5 border-b px-2.5 pt-1.5 pb-2.5">
+                <UserAvatar name={user.name} src={user.avatarUrl} size="sm" />
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="truncate text-sm font-medium">{user.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">{user.detail}</span>
+                </span>
+              </div>
               <MenuPrimitive.Item
                 onClick={() => {
                   onNavigate?.()
