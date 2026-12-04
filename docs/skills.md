@@ -208,14 +208,16 @@ NEXT_PUBLIC_
 
 Private variables must not use NEXT_PUBLIC_.
 
-Expected future variables may include:
+Expected variables (see .env.example):
 
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 
 SUPABASE_SERVICE_ROLE_KEY
-ANTHROPIC_API_KEY
-OPENAI_API_KEY
+ANTHROPIC_API_KEY (required; Claude is the only paid AI provider)
+OPENAI_API_KEY (optional; embeddings are skipped when it is not set)
+GUEST_SESSION_SECRET
+RESEND_API_KEY
 
 Do not commit `.env.local`.
 
@@ -601,8 +603,8 @@ Examples:
 RAG flow:
 
 Question
-→ embedding
-→ vector search
+→ query expansion (English/Filipino/Taglish)
+→ keyword (full-text) search, filtered by access
 → relevant chunks
 → Claude
 → structured answer
@@ -632,7 +634,11 @@ Do not convert everything into embeddings.
 
 Use embeddings primarily for semantic document retrieval.
 
-Initial option:
+Embeddings are optional. Retrieval works through PostgreSQL keyword
+(full-text) search with English/Filipino/Taglish query expansion, so Claude
+remains the only required paid AI provider.
+
+Optional provider, used only when OPENAI_API_KEY is set:
 
 OpenAI text-embedding-3-small
 
