@@ -174,6 +174,8 @@ const SECTIONS_AT = (status: SectionStatus): SourceSection[] =>
     requirements: [...s.requirements],
     tableReview: s.tableReview,
     procedureReview: s.procedureReview,
+    structureReview: false,
+    note: "",
     updatedAt: NOW_ISO,
     createdAt: NOW_ISO,
   }))
@@ -515,7 +517,7 @@ function LibraryRoot() {
   return (
     <div data-layout="wide" className="w-full min-w-0">
       <PageHeader title="Knowledge Library" description="Organize university knowledge into collections. WupAgent uses Published knowledge from every collection.">
-        <CreateCollectionButton />
+        <CreateCollectionButton area="authenticated" />
       </PageHeader>
       <div className="relative mt-5 w-full sm:max-w-xs">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -561,7 +563,7 @@ function CollectionPage() {
             <Plus aria-hidden="true" />
             Add source
           </Button>
-          <CollectionMenu collection={COLLECTION} sourceCount={0} />
+          <CollectionMenu collection={COLLECTION} sourceCount={0} access="authenticated" />
         </div>
       </header>
       <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -822,7 +824,8 @@ function SourcePage({ t }: { t: number }) {
           publishedCount={publishedCount}
           otherSectionCount={total - publishedCount}
           collectionId={COLLECTION.id}
-          collections={COLLECTIONS.map(({ id, name }) => ({ id, name }))}
+          access="authenticated"
+          collections={COLLECTIONS.map(({ id, name }) => ({ id, name, access_area: "authenticated" as const }))}
         />
       </header>
 

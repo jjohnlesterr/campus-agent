@@ -27,7 +27,7 @@ export function TextSourceForm({ collectionId, cancelHref }: { collectionId: str
       <Field id="text-title" label="Title" hint="Shown as the source in answers.">
         <Input id="text-title" name="title" defaultValue={v.title} placeholder="e.g. Late enrollment clarification" maxLength={200} required aria-describedby="text-title-hint" />
       </Field>
-      <Field id="text-description" label="Description" optional hint="Admin note shown on the source card. Not used to answer students.">
+      <Field id="text-description" label="Description" optional hint="Admin note shown on the card. Not used to answer students.">
         <textarea
           id="text-description"
           name="description"

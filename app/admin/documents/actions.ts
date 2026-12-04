@@ -7,13 +7,17 @@ import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth"
 import { type AnalysisResult, analyzeSource } from "@/lib/knowledge/analyze"
+import { areaForAccess, areaHref } from "@/lib/knowledge/areas"
+import { getCollection, resolveAreaCollection } from "@/lib/knowledge/collection-area"
+import type { KnowledgeAccess } from "@/lib/knowledge-access"
 import { nextSourcePosition } from "@/lib/knowledge/source-order"
-import { IMAGE_TYPES, MAX_SOURCE_BYTES, MAX_TEXT_SOURCE_CHARS, PDF, TEXT, UPLOAD_SOURCE_TYPES, type UploadSourceType, acceptedMimeTypes, collectionSourceType, detectMimeType, isReferenceOnly } from "@/lib/sources"
+import { IMAGE_TYPES, MANUAL_FILE_NAME, MAX_SOURCE_BYTES, MAX_TEXT_SOURCE_CHARS, PDF, TEXT, UPLOAD_SOURCE_TYPES, type UploadSourceType, acceptedMimeTypes, collectionSourceType, detectMimeType, isReferenceOnly } from "@/lib/sources"
 import { createClient } from "@/lib/supabase/server"
 
-// New sources (and the sections created from them) start as Enrolled Students only, until an
-// admin reviews them and marks them Public (setSourceAccess). Existing sources keep theirs.
-const NEW_SOURCE_VISIBILITY = "authenticated"
+// A new source takes its collection's knowledge area access (Visitor Information: public,
+// Enrolled Student Information: restricted); the database enforces the same. Sources outside
+// a classified collection (legacy) start restricted until an admin reviews them.
+const NEW_SOURCE_VISIBILITY: KnowledgeAccess = "authenticated"
 const uploadPathSchema =z.string().regex(/^sources\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|png|jpg|webp)$/, "Invalid upload path.")
 
 const fileSchema = z.object({
@@ -52,6 +56,7 @@ export async function discardUnregisteredSource(filePath: string) {
 
 function revalidate(id?: string) {
   revalidatePath("/admin/knowledge")
+  revalidatePath("/admin/knowledge/areas/[area]", "page")
   revalidatePath("/admin/knowledge/collections/[id]", "page")
   revalidatePath("/admin")
   revalidatePath("/admin/campus-map") // shows the newest Campus Map source
@@ -90,10 +95,12 @@ export async function registerSource(input: z.input<typeof registerSchema>): Pro
 
   const supabase = await createClient()
   let collectionType: UploadSourceType | null = null
+  let visibility = NEW_SOURCE_VISIBILITY
   if (collectionId) {
-    const { data: collection, error: collectionError } = await supabase.from("knowledge_collections").select("name").eq("id", collectionId).maybeSingle()
-    if (collectionError || !collection) return { ok: false, error: "The collection could not be found. Refresh the page and try again." }
+    const { data: collection, error: collectionError } = await getCollection(supabase, collectionId)
+    if (collectionError || !collection) return { ok: false, error: "The category could not be found. Refresh the page and try again." }
     collectionType = collectionSourceType(collection.name)
+    visibility = collection.access_area ?? NEW_SOURCE_VISIBILITY
   }
   const sourceType = collectionType ?? parsed.data.sourceType
   if (!sourceType) return { ok: false, error: "Choose a source type." }
@@ -115,7 +122,7 @@ export async function registerSource(input: z.input<typeof registerSchema>): Pro
     .insert({
       title,
       description: description || null,
-      visibility: NEW_SOURCE_VISIBILITY,
+      visibility,
       collection_id: collectionId,
       // A new source goes to the end of its collection.
       sort_order: await nextSourcePosition(supabase, collectionId),
@@ -148,6 +155,53 @@ const textSourceSchema = z.object({
 })
 export type TextSourceState = { error?: string; values?: Record<string, string> }
 
+type TextDocument = {
+  title: string
+  description: string
+  content: string
+  referenceLabel: string
+  sourceUrl: string
+  collectionId: string | null
+  documentType: UploadSourceType
+  visibility: KnowledgeAccess
+  filePath: string
+  /** Manual information only: the reserved file name and Ready status (no source text to process). */
+  manual?: boolean
+}
+
+/**
+ * Stores admin-written text unchanged as a plain-text file (the source of truth) and creates
+ * its document record (Uploaded; nothing is analyzed or published). If the record cannot be
+ * saved, the file is removed again, so a failure leaves nothing behind.
+ */
+async function saveTextDocument(supabase: Awaited<ReturnType<typeof createClient>>, text: TextDocument): Promise<{ id: string } | { error: string }> {
+  const file = new Blob([text.content], { type: TEXT })
+  const { error: uploadError } = await supabase.storage.from("documents").upload(text.filePath, file, { contentType: TEXT, upsert: false })
+  if (uploadError) return { error: "The text could not be saved. Please try again." }
+
+  const { data: doc, error } = await supabase.from("documents").insert({
+    title: text.title,
+    description: text.description || null,
+    visibility: text.visibility,
+    collection_id: text.collectionId,
+    sort_order: await nextSourcePosition(supabase, text.collectionId),
+    document_type: text.documentType,
+    file_path: text.filePath,
+    file_name: text.manual ? MANUAL_FILE_NAME : `${text.title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80) || "text-source"}.txt`,
+    mime_type: TEXT,
+    file_size: file.size,
+    reference_label: text.referenceLabel || null,
+    source_url: text.sourceUrl || null,
+    // Manual information has nothing to extract: it is Ready, and its sections are its content.
+    status: text.manual ? "ready" : "uploaded",
+  }).select("id").single()
+  if (error || !doc) {
+    await supabase.storage.from("documents").remove([text.filePath])
+    return { error: "The information could not be saved. Please try again." }
+  }
+  return { id: doc.id }
+}
+
 /**
  * Create text source: verified text written or pasted by an admin, saved as a source in
  * the collection. The text is stored unchanged as a plain-text file (the source of truth),
@@ -163,41 +217,125 @@ export async function createTextSource(_previous: TextSourceState, formData: For
 
   const supabase = await createClient()
   let documentType: UploadSourceType = "other"
+  let visibility = NEW_SOURCE_VISIBILITY
   if (collectionId) {
-    const { data: collection, error } = await supabase.from("knowledge_collections").select("name").eq("id", collectionId).maybeSingle()
-    if (error || !collection) return { error: "The collection could not be found. Go back to the Knowledge Library and try again.", values: raw }
+    const { data: collection, error } = await getCollection(supabase, collectionId)
+    if (error || !collection) return { error: "The category could not be found. Go back to the Knowledge Library and try again.", values: raw }
     documentType = collectionSourceType(collection.name) ?? "other"
+    visibility = collection.access_area ?? NEW_SOURCE_VISIBILITY
   }
 
-  const file = new Blob([content], { type: TEXT })
-  const filePath = `sources/${randomUUID()}.txt`
-  const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, file, { contentType: TEXT, upsert: false })
-  if (uploadError) return { error: "The text could not be saved. Please try again.", values: raw }
-
-  const { data: doc, error } = await supabase.from("documents").insert({
-    title,
-    description: description || null,
-    visibility: NEW_SOURCE_VISIBILITY,
-    collection_id: collectionId || null,
-    sort_order: await nextSourcePosition(supabase, collectionId || null),
-    document_type: documentType,
-    file_path: filePath,
-    file_name: `${title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80) || "text-source"}.txt`,
-    mime_type: TEXT,
-    file_size: file.size,
-    reference_label: referenceLabel || null,
-    source_url: sourceUrl || null,
-    status: "uploaded",
-  }).select("id").single()
-  if (error || !doc) {
-    await supabase.storage.from("documents").remove([filePath])
-    return { error: "The source could not be saved. Please try again.", values: raw }
-  }
+  const saved = await saveTextDocument(supabase, { title, description, content, referenceLabel, sourceUrl, collectionId: collectionId || null, documentType, visibility, filePath: `sources/${randomUUID()}.txt` })
+  if ("error" in saved) return { error: saved.error, values: raw }
+  const doc = { id: saved.id }
 
   // Organize with AI now; any problem is shown on the source page, where it can be retried.
   if (intent === "organize") await analyzeDocument(doc.id)
   revalidate(doc.id)
   redirect(`/admin/documents/${doc.id}`)
+}
+
+// Add information: one form per knowledge area (title, optional description, and either a
+// PDF or written text). Administrators never pick a category or document type: the area's
+// internal category is resolved here, and new information uses the general "other" type
+// (processing and search do not depend on it). Access comes from the area. Nothing is
+// analyzed or published until an administrator chooses to.
+
+const informationAreaSchema = z.enum(["public", "authenticated"], "Choose a knowledge area.")
+const INFORMATION_TYPE: UploadSourceType = "other"
+export type InformationResult = { ok: true; id: string } | { ok: false; error: string }
+
+async function areaCollection(supabase: Awaited<ReturnType<typeof createClient>>, area: KnowledgeAccess) {
+  const info = areaForAccess(area)
+  return info ? resolveAreaCollection(supabase, info.access, info.name) : { error: "Choose a knowledge area." }
+}
+
+/** PDF: called after the browser uploads the file. Removes the file again if anything fails. */
+export async function registerInformation(input: Omit<z.input<typeof registerSchema>, "collectionId" | "sourceType"> & { area: KnowledgeAccess }): Promise<RegisterResult> {
+  await requireAdmin()
+  const area = informationAreaSchema.safeParse(input.area)
+  const path = uploadPathSchema.safeParse(input.filePath)
+  if (!area.success || !path.success) {
+    if (path.success) await discardUnregisteredSource(path.data)
+    return { ok: false, error: area.success ? "Invalid upload." : "Choose a knowledge area." }
+  }
+  const supabase = await createClient()
+  const collection = await areaCollection(supabase, area.data)
+  if ("error" in collection) {
+    await discardUnregisteredSource(path.data)
+    return { ok: false, error: collection.error }
+  }
+  return registerSource({ ...input, collectionId: collection.id, sourceType: INFORMATION_TYPE })
+}
+
+const textInformationSchema = z.object({
+  area: informationAreaSchema,
+  // Generated once per open form: a repeated submission resolves to the same document.
+  requestId: z.uuid(),
+  title: textSourceSchema.shape.title,
+  description: textSourceSchema.shape.description,
+  content: z.string().trim().min(10, "Add the information text (at least 10 characters).").max(MAX_TEXT_SOURCE_CHARS, "Keep the text under 200,000 characters."),
+  referenceLabel: textSourceSchema.shape.referenceLabel,
+  sourceUrl: textSourceSchema.shape.sourceUrl,
+})
+
+/** Written text: saved as a text document in the area, ready for Organize. */
+export async function addTextInformation(input: z.input<typeof textInformationSchema>): Promise<InformationResult> {
+  await requireAdmin()
+  const parsed = textInformationSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the information fields." }
+  const { area, requestId, ...text } = parsed.data
+  const supabase = await createClient()
+  const filePath = `sources/${requestId}.txt`
+  const existing = async () => (await supabase.from("documents").select("id").eq("file_path", filePath).maybeSingle()).data
+  const already = await existing()
+  if (already) return { ok: true, id: already.id }
+
+  const collection = await areaCollection(supabase, area)
+  if ("error" in collection) return { ok: false, error: collection.error }
+  const saved = await saveTextDocument(supabase, { ...text, collectionId: collection.id, documentType: INFORMATION_TYPE, visibility: area, filePath })
+  if ("error" in saved) {
+    // A concurrent duplicate submission may have saved it first.
+    const winner = await existing()
+    return winner ? { ok: true, id: winner.id } : { ok: false, error: saved.error }
+  }
+  revalidate(saved.id)
+  return { ok: true, id: saved.id }
+}
+
+const manualInformationSchema = z.object({
+  area: informationAreaSchema,
+  // Generated once per open form: a repeated submission resolves to the same entry.
+  requestId: z.uuid(),
+  title: textSourceSchema.shape.title,
+  description: textSourceSchema.shape.description,
+})
+
+/**
+ * Manual information without a file: an entry (title, optional description) in the area whose
+ * knowledge sections the administrator writes in the rich text editor. No AI is involved.
+ */
+export async function addManualInformation(input: z.input<typeof manualInformationSchema>): Promise<InformationResult> {
+  await requireAdmin()
+  const parsed = manualInformationSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the information fields." }
+  const { area, requestId, title, description } = parsed.data
+  const supabase = await createClient()
+  const filePath = "sources/" + requestId + ".txt"
+  const existing = async () => (await supabase.from("documents").select("id").eq("file_path", filePath).maybeSingle()).data
+  const already = await existing()
+  if (already) return { ok: true, id: already.id }
+
+  const collection = await areaCollection(supabase, area)
+  if ("error" in collection) return { ok: false, error: collection.error }
+  const record = [title, description].filter(Boolean).join("\n\n")
+  const saved = await saveTextDocument(supabase, { title, description, content: record, referenceLabel: "", sourceUrl: "", collectionId: collection.id, documentType: INFORMATION_TYPE, visibility: area, filePath, manual: true })
+  if ("error" in saved) {
+    const winner = await existing()
+    return winner ? { ok: true, id: winner.id } : { ok: false, error: saved.error }
+  }
+  revalidate(saved.id)
+  return { ok: true, id: saved.id }
 }
 
 /**
@@ -299,11 +437,12 @@ export async function deleteDocument(id: string): Promise<SourceActionResult> {
   if (!z.uuid().safeParse(id).success) return { ok: false, error: "Invalid source." }
   const supabase = await createClient()
   const [{ data: doc }, { count, error: countError }] = await Promise.all([
-    supabase.from("documents").select("file_path").eq("id", id).single(),
+    supabase.from("documents").select("file_path, collection_id").eq("id", id).single(),
     supabase.from("guidelines").select("id", { count: "exact", head: true }).eq("source_document_id", id).eq("status", "published"),
   ])
   if (!doc || countError) return { ok: false, error: "The source could not be checked. Nothing was deleted." }
-  if ((count ?? 0) > 0) return { ok: false, error: "Unpublish or archive this source's Published sections before deleting it." }
+  const area = doc.collection_id ? (await getCollection(supabase, doc.collection_id)).data?.access_area ?? null : null
+  if ((count ?? 0) > 0) return { ok: false, error: "Unpublish or archive this document's Published sections before deleting it." }
   const { error: sectionError } = await supabase.from("guidelines").delete().eq("source_document_id", id).neq("status", "published")
   if (sectionError) return { ok: false, error: "The source's sections could not be deleted. Nothing else was changed." }
   // Remove the record first: if that fails, the file stays and nothing is left broken.
@@ -311,7 +450,8 @@ export async function deleteDocument(id: string): Promise<SourceActionResult> {
   if (error) return { ok: false, error: "The source could not be deleted." }
   await supabase.storage.from("documents").remove([doc.file_path])
   revalidate()
-  redirect("/admin/knowledge")
+  // Back to the knowledge area it was in.
+  redirect(areaHref(area))
 }
 
 const detailsSchema = z.object({
@@ -338,20 +478,28 @@ export async function updateSourceDetails(id: string, input: z.input<typeof deta
   return { ok: true }
 }
 
-const accessSchema = z.object({ id: z.uuid(), visibility: z.enum(["public", "authenticated"]) })
+const accessSchema = z.object({ id: z.uuid(), visibility: z.enum(["public", "authenticated"]), confirmPublic: z.boolean().default(false) })
 
 /**
- * Sets a source's access classification (Public / Enrolled Students) and applies it to all
- * of its sections, which inherit their source's access. Admin only (requireAdmin, and the
- * admin-only update policies). Publication status is not changed.
+ * Sets the access classification (Public / Enrolled Students) of a legacy source, one not in
+ * a knowledge area, and applies it to all of its sections. Sources in a knowledge area take
+ * the area's access and are refused here (and by the database). Making a source Public needs
+ * the admin's explicit confirmation. Admin only. Publication status is not changed.
  */
-export async function setSourceAccess(input: { id: string; visibility: "public" | "authenticated" }): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function setSourceAccess(input: { id: string; visibility: KnowledgeAccess; confirmPublic?: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireAdmin()
   const parsed = accessSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: "Choose who can access this source." }
-  const { id, visibility } = parsed.data
+  const { id, visibility, confirmPublic } = parsed.data
+  if (visibility === "public" && !confirmPublic) return { ok: false, error: "Confirm that this information is approved for the public." }
 
   const supabase = await createClient()
+  const { data: current, error: currentError } = await supabase.from("documents").select("collection_id").eq("id", id).maybeSingle()
+  if (currentError || !current) return { ok: false, error: "This source no longer exists. Refresh the page." }
+  if (current.collection_id) {
+    const { data: collection } = await getCollection(supabase, current.collection_id)
+    if (collection?.access_area) return { ok: false, error: "This document's access is set by its knowledge area. Move it to another category in that area to change it." }
+  }
   const { data, error } = await supabase.from("documents").update({ visibility }).eq("id", id).select("id").maybeSingle()
   if (error || !data) {
     if (error) console.error("setSourceAccess failed", error.code)

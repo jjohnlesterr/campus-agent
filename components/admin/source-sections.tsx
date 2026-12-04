@@ -8,7 +8,7 @@ import { useState, useTransition } from "react"
 
 import { addSourceSection, deleteGuide, reorderSourceSections, saveSectionText, setGuideArchived, setGuideStatuses } from "@/app/admin/knowledge/actions"
 import { useDragOrder } from "@/components/admin/use-drag-order"
-import { textareaClass } from "@/components/shared/form-field"
+import { RichTextEditor } from "@/components/admin/rich-text-editor"
 import { SourceText } from "@/components/shared/source-text"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { isRichContent, richToPlainText } from "@/lib/knowledge/rich-text"
 import { type SourceSection, formatPageList, parsePageList } from "@/lib/knowledge/sections"
 
 type Result = { ok: true } | { ok: false; error: string }
@@ -33,6 +34,7 @@ export function SourceSections({
   emptyMessage,
   canAdd,
   format,
+  manual = false,
 }: {
   documentId: string
   sections: SourceSection[]
@@ -41,6 +43,8 @@ export function SourceSections({
   canAdd: boolean
   /** PDF sections cite pages; text-source sections are cited by the source title. */
   format: "pdf" | "text"
+  /** Information written section by section (no source text to analyze), with or without a supporting PDF. */
+  manual?: boolean
 }) {
   const original = format === "pdf" ? "PDF" : "text"
   const router = useRouter()
@@ -101,7 +105,9 @@ export function SourceSections({
         <div className="min-w-0">
           <h2 id="sections-heading" className="text-lg font-semibold">Knowledge Sections</h2>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-            {format === "pdf" ? "Extracted from this PDF" : "Organized from this text"}. Review each section against the original, edit it if needed, then publish. Only Published sections are used by WupAgent.
+            {manual
+              ? "Add one section per question with its complete answer. Paste from Word, Excel or Google Docs to keep lists and tables. Sections start as Drafts; only Published sections are used by WupAgent."
+              : <>{format === "pdf" ? "Extracted from this PDF or added by admins" : "Organized from this text or added by admins"}. Review each section against the original, edit it if needed, then publish. Only Published sections are used by WupAgent.</>}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -137,7 +143,7 @@ export function SourceSections({
             </p>
             {drafts.length > 0 && (
               <Button size="sm" disabled={pending} onClick={() => setConfirmPublish(true)}>
-                Publish drafts ({drafts.length})
+                Publish all drafts ({drafts.length})
               </Button>
             )}
           </div>
@@ -157,7 +163,8 @@ export function SourceSections({
             <SectionEditor
               formId="new"
               heading="New section"
-              initial={{ title: "", content: "", pages: [] }}
+              isNew
+              initial={{ title: "", content: "", pages: [], note: "" }}
               paged={format === "pdf"}
               pending={pending}
               onCancel={() => setEditing(null)}
@@ -276,7 +283,8 @@ function SectionView({ section, paged, number, handle, pending, onEdit, onPublis
             <span className="text-muted-foreground tabular-nums">{number}.</span> {section.title}
           </h3>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            {paged && <span>{section.pageLabel}</span>}
+            {paged && (section.pages.length > 0 || !section.note) && <span>{section.pageLabel}</span>}
+            {section.note && <span className="max-w-full truncate" title={section.note}>{section.note}</span>}
             <StatusBadge status={section.status} />
           </p>
         </div>
@@ -317,6 +325,12 @@ function SectionView({ section, paged, number, handle, pending, onEdit, onPublis
           A numbered procedure in this section may be incomplete or out of order in the extracted text. It is shown exactly as extracted; check it against the source before publishing.
         </p>
       )}
+      {section.structureReview && section.status !== "archived" && (
+        <p className="mt-3 flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400 lg:max-w-[85%]">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          The question structure around this section needs checking: a question may be missing, repeated or merged into this answer, or some text may be missing. Compare it with the source before publishing.
+        </p>
+      )}
       {section.content
         ? <SourceText text={section.content} className="mt-3 leading-relaxed lg:max-w-[85%]" />
         : <p className="mt-3 text-sm text-muted-foreground">No text yet. Edit this section to add it.</p>}
@@ -339,11 +353,13 @@ function SectionView({ section, paged, number, handle, pending, onEdit, onPublis
   )
 }
 
-function SectionEditor({ formId, heading, initial, paged, hint, fullEditorId, pending, onCancel, onSave }: {
+function SectionEditor({ formId, heading, isNew = false, initial, paged, hint, fullEditorId, pending, onCancel, onSave }: {
   /** Unique per editor, for label/input ids. */
   formId: string
   heading: string
-  initial: { title: string; content: string; pages: number[] }
+  /** A new section: saved as a Draft. */
+  isNew?: boolean
+  initial: { title: string; content: string; pages: number[]; note: string }
   /** Show the PDF pages field (text sources have no pages). */
   paged: boolean
   hint?: string
@@ -351,40 +367,53 @@ function SectionEditor({ formId, heading, initial, paged, hint, fullEditorId, pe
   fullEditorId?: string
   pending: boolean
   onCancel: () => void
-  onSave: (values: { title: string; content: string; pages: number[] }) => void
+  onSave: (values: { title: string; content: string; pages: number[]; note: string }) => void
 }) {
   const [title, setTitle] = useState(initial.title)
   const [pagesText, setPagesText] = useState(formatPageList(initial.pages))
+  const [note, setNote] = useState(initial.note)
   const [content, setContent] = useState(initial.content)
   const [error, setError] = useState<string | null>(null)
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
     const pages = parsePageList(pagesText)
+    if (title.trim().length < 2) return setError("Enter the question or section title (at least 2 characters).")
+    if (!(isRichContent(content) ? richToPlainText(content) : content).trim()) return setError("Add the answer or section content.")
     if (!pages) return setError("Enter page numbers like 4, 5 or 4-6.")
-    if (title.trim().length < 2) return setError("Enter a title (at least 2 characters).")
-    if (!content.trim()) return setError("Add the section text.")
     setError(null)
-    onSave({ title: title.trim(), content: content.trim(), pages })
+    onSave({ title: title.trim(), content, pages, note: note.trim() })
   }
 
   return (
     <form onSubmit={submit} aria-label={heading} className="flex flex-col gap-4 rounded-md border bg-muted/30 p-4 sm:p-5">
       <p className="text-sm font-semibold">{heading}</p>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`section-title-${formId}`}>Question / section title</Label>
+        <Input id={`section-title-${formId}`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required autoComplete="off" placeholder="e.g. How do I apply for a leave of absence?" className="h-9 bg-background" autoFocus />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label id={`section-content-label-${formId}`} htmlFor={`section-content-${formId}`}>Answer / content</Label>
+        <RichTextEditor
+          id={`section-content-${formId}`}
+          initialContent={initial.content}
+          onChange={setContent}
+          labelledBy={`section-content-label-${formId}`}
+          describedBy={`section-content-hint-${formId}`}
+          placeholder="Write or paste the complete answer…"
+        />
+        <p id={`section-content-hint-${formId}`} className="text-xs text-muted-foreground">Paste from Word, Excel, Google Docs or a web page to keep lists, tables and links. Text copied from a PDF may lose its table layout; check it before saving.</p>
+      </div>
       <div className={cn("grid gap-4", paged && "sm:grid-cols-[minmax(0,1fr)_10rem]")}>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`section-title-${formId}`}>Title</Label>
-          <Input id={`section-title-${formId}`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required className="h-9 bg-background" autoFocus />
+          <Label htmlFor={`section-note-${formId}`}>Source reference <span className="font-normal text-muted-foreground">(optional)</span></Label>
+          <Input id={`section-note-${formId}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} autoComplete="off" placeholder="e.g. Student Handbook 2026, Section 5.3" className="h-9 bg-background" />
         </div>
         {paged && <div className="flex flex-col gap-2">
-          <Label htmlFor={`section-pages-${formId}`}>PDF pages</Label>
+          <Label htmlFor={`section-pages-${formId}`}>PDF pages <span className="font-normal text-muted-foreground">(optional)</span></Label>
           <Input id={`section-pages-${formId}`} value={pagesText} onChange={(e) => setPagesText(e.target.value)} placeholder="e.g. 4, 5" inputMode="numeric" className="h-9 bg-background" aria-describedby={`section-pages-hint-${formId}`} />
           <p id={`section-pages-hint-${formId}`} className="text-xs text-muted-foreground">Cited in answers.</p>
         </div>}
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`section-content-${formId}`}>Text</Label>
-        <textarea id={`section-content-${formId}`} value={content} onChange={(e) => setContent(e.target.value)} maxLength={20000} required className={cn(textareaClass, "min-h-48 bg-background leading-relaxed field-sizing-content")} />
       </div>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       {fullEditorId && (
@@ -395,8 +424,8 @@ function SectionEditor({ formId, heading, initial, paged, hint, fullEditorId, pe
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="lg" disabled={pending}>{pending ? "Saving…" : "Save section"}</Button>
         <Button type="button" variant="outline" size="lg" disabled={pending} onClick={onCancel}>Cancel</Button>
+        <Button type="submit" size="lg" disabled={pending}>{pending ? "Saving…" : isNew ? "Save draft" : "Save changes"}</Button>
       </div>
     </form>
   )

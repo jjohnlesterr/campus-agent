@@ -179,8 +179,8 @@ export function SourceUploader({ collectionId, collectionType, open, onOpenChang
 
         <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-1 gap-0 overflow-y-auto p-0 sm:max-w-lg" showCloseButton={!busy}>
           <DialogHeader className="border-b px-6 pt-5 pb-4">
-            <DialogTitle className="text-base font-semibold">Upload PDF</DialogTitle>
-            <DialogDescription>Upload a text-selectable PDF up to 25 MB. After upload, you can analyze it with AI to create draft knowledge sections for review.</DialogDescription>
+            <DialogTitle className="text-base font-semibold">Upload document</DialogTitle>
+            <DialogDescription>Upload a text-selectable PDF up to 25 MB. Next, analyze it to create draft knowledge sections for your review. Nothing is published automatically.</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={submit} className="flex min-w-0 flex-col gap-5 px-6 py-5" noValidate>
@@ -197,14 +197,14 @@ export function SourceUploader({ collectionId, collectionType, open, onOpenChang
               />
             </Field>
 
-            <Field id="source-description" label="Description" optional hint="Admin note shown on the source card. Not used to answer students.">
+            <Field id="source-description" label="Description" optional hint="Admin note shown on the document card. Not used to answer students.">
               <textarea
                 id="source-description"
                 value={description}
                 rows={3}
                 maxLength={1000}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Briefly describe what this source contains..."
+                placeholder="Briefly describe what this document contains..."
                 disabled={busy}
                 className={cn(textareaClass, "min-h-0 resize-y")}
                 aria-describedby="source-description-hint"
@@ -212,7 +212,7 @@ export function SourceUploader({ collectionId, collectionType, open, onOpenChang
             </Field>
 
             {!collectionType && (
-              <Field id="source-type" label="Source type" hint={typeHint}>
+              <Field id="source-type" label="Document type" hint={typeHint}>
                 <select
                   id="source-type"
                   value={sourceType}
