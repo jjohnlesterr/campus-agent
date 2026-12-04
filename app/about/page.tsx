@@ -1,4 +1,4 @@
-import { BookOpenText, Compass, FileText, Globe, Megaphone, ScrollText, ShieldCheck, Users } from "lucide-react"
+import { ArrowUpRight, BookOpenText, Compass, FileText, Globe, Megaphone, ScrollText, ShieldCheck, Users } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 
@@ -46,6 +46,19 @@ const SOURCES = [
   { icon: BookOpenText, title: "University Documents and Student Handbook", body: "Academic rules, policies and the procedures students follow." },
   { icon: Megaphone, title: "Official Notices and Guidelines", body: "Memorandums, announcements and guidelines posted by the university." },
   { icon: Users, title: "University Personnel Consultations", body: "Clarifications gathered from university offices and staff." },
+]
+
+// Where the published information was gathered. Display only: this list is not part of the
+// searchable knowledge base, and chat answers cite the specific information entry they used.
+const INFORMATION_SOURCES: { name: string; href?: string }[] = [
+  { name: "Wesleyan University–Philippines Student Handbook" },
+  { name: "Wesleyan University–Philippines Official Website", href: "https://www.wesleyan.edu.ph/" },
+  { name: "Wesleyan University–Philippines Official Facebook Page", href: "https://www.facebook.com/WesleyanOfficial" },
+  { name: "WUP Automate Student Information System", href: "https://wup.schoolautomate.com/" },
+  { name: "University Official Notices, Posted Guidelines, and Price Lists" },
+  { name: "Interviews and consultations with authorized Wesleyan University–Philippines personnel" },
+  { name: "Office of the University Registrar, Client Memorandum No. 1, s. 2026, dated July 7, 2026" },
+  { name: "Consultations with university student assistants" },
 ]
 
 // Edit the developer's details here; the ID card and the text beside it both read them.
@@ -168,6 +181,28 @@ export default async function AboutPage() {
                 Sources are added and reviewed by university administrators, so answers reflect the information available
                 when it was last updated.
               </p>
+            </div>
+
+            <div className="mt-14 border-t border-foreground/15 pt-8">
+              <h3 id="information-sources-title" className="text-lg font-semibold tracking-[-0.02em]">Sources of information</h3>
+              <ul aria-labelledby="information-sources-title" className="mt-4 grid gap-x-10 text-sm leading-normal md:grid-cols-2">
+                {INFORMATION_SOURCES.map(({ name, href }) => (
+                  <li key={name} className="flex gap-3 border-b border-foreground/10 py-2.5">
+                    <span className="mt-[0.4rem] size-1.5 shrink-0 rounded-full bg-[var(--brand-green)]" aria-hidden="true" />
+                    {href ? (
+                      <a href={href} target="_blank" rel="noopener noreferrer" className="group inline-flex min-w-0 items-start gap-1 rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:text-[var(--brand-green)] hover:underline focus-visible:ring-3 focus-visible:ring-ring/40">
+                        <span>
+                          {name}
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </span>
+                        <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-[var(--brand-green)]" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="text-foreground">{name}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>

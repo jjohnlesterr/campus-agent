@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "WupAgent",
-  description: "Find official university procedures, offices and announcements.",
+  description: "Find official university procedures, offices and academic information.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

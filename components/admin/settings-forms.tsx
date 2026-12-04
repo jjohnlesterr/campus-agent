@@ -116,7 +116,7 @@ export function SettingsForm({ initial, timezones, logo }: { initial: SettingsVa
             <input type="checkbox" checked={values.show_source_references} onChange={(e) => set("show_source_references", e.target.checked)} disabled={pending} className="mt-0.5 size-4 shrink-0 cursor-pointer accent-primary" />
             <span>
               <span className="block text-sm font-medium">Show source references in answers</span>
-              <span className="block text-sm text-muted-foreground">Lists the handbook or announcement each answer comes from.</span>
+              <span className="block text-sm text-muted-foreground">Lists the Knowledge Library source each answer comes from.</span>
             </span>
           </label>
         </div>
