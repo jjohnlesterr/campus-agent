@@ -22,6 +22,7 @@ const HANDBOOK = '11111111-1111-4111-8111-111111111111'
 const ADMISSIONS = '22222222-2222-4222-8222-222222222222'
 const WUP = '33333333-3333-4333-8333-333333333333'
 const ENTRY = '44444444-4444-4444-8444-444444444444'
+const MISSING = '66666666-6666-4666-8666-666666666666'
 
 // Minimal in-memory Supabase query builder: enough for the collection actions.
 function database(seed) {
@@ -29,6 +30,30 @@ function database(seed) {
   const log = []
   return {
     tables, log,
+    // Stand-ins for the knowledge-area database functions (their rules are tested on a real
+    // Postgres in knowledge-areas-db.test.mjs): only what the actions rely on.
+    async rpc(name, args) {
+      log.push({ rpc: name, args: structuredClone(args) })
+      const collections = tables.knowledge_collections ?? []
+      if (name === 'move_knowledge_item') {
+        const target = args.p_collection_id && collections.find((c) => c.id === args.p_collection_id)
+        if (args.p_collection_id && !target) return { data: null, error: { code: '23503' } }
+        const list = args.p_kind === 'source' ? tables.documents : tables.guidelines
+        const item = list.find((r) => r.id === args.p_id)
+        if (!item) return { data: null, error: { code: 'P0002' } }
+        if (target?.access_area === 'public' && item.visibility === 'authenticated' && !args.p_confirm_public) return { data: null, error: { code: '42501' } }
+        item.collection_id = args.p_collection_id
+        if (target?.access_area) item.visibility = target.access_area
+        return { data: null, error: null }
+      }
+      if (name === 'set_knowledge_collection_area') {
+        const collection = collections.find((c) => c.id === args.p_collection_id)
+        if (args.p_area === 'public' && !args.p_confirm_public) return { data: null, error: { code: '42501' } }
+        collection.access_area = args.p_area
+        return { data: null, error: null }
+      }
+      return { data: null, error: { code: 'PGRST202' } }
+    },
     from(table) {
       let operation = 'select', values, head = false
       const filters = []
@@ -77,14 +102,14 @@ function loadActions(db, admin = true) {
     '@/lib/auth': { requireAdmin: async () => { if (!admin) throw new Error('NEXT_REDIRECT') } },
     '@/lib/supabase/server': { createClient: async () => db },
     '@/lib/knowledge/collections': collections,
-    '@/lib/knowledge/source-order': load('lib/knowledge/source-order.ts', { 'server-only': {} }),
+    '@/lib/verification-format': load('lib/verification-format.ts'),
   })
 }
 
 const seed = () => ({
-  knowledge_collections: [{ id: HANDBOOK, name: 'Student Handbook', description: 'Official handbook.', updated_at: '2026-10-08T00:00:00Z' }],
-  documents: [{ id: WUP, title: 'Information WUP', collection_id: HANDBOOK, document_type: 'handbook', updated_at: '2026-10-08T01:00:00Z' }],
-  guidelines: [{ id: ENTRY, title: 'Registrar hours', source_document_id: null, collection_id: null, status: 'published', updated_at: '2026-10-07T00:00:00Z' }],
+  knowledge_collections: [{ id: HANDBOOK, name: 'Student Handbook', description: 'Official handbook.', access_area: 'authenticated', updated_at: '2026-10-08T00:00:00Z' }],
+  documents: [{ id: WUP, title: 'Information WUP', collection_id: HANDBOOK, document_type: 'handbook', visibility: 'authenticated', updated_at: '2026-10-08T01:00:00Z' }],
+  guidelines: [{ id: ENTRY, title: 'Registrar hours', source_document_id: null, collection_id: null, status: 'published', visibility: 'public', updated_at: '2026-10-07T00:00:00Z' }],
 })
 
 test('collection summaries count sources and sections, and keep ungrouped data under Uncategorized', () => {
@@ -126,55 +151,85 @@ test('collection route ids and search', () => {
   assert.equal(collections.filterCollections(list, '  ').length, 2)
 })
 
-test('creating a collection stores name and optional description; duplicate names are refused', async () => {
+test('creating a collection stores name, optional description and its knowledge area; duplicate names are refused', async () => {
   const db = database(seed())
   const { createCollection } = loadActions(db)
-  const created = await createCollection({ name: '  Admissions ', description: '' })
+  const created = await createCollection({ name: '  Admissions ', description: '', area: 'public' })
   assert.equal(created.ok, true)
-  assert.deepEqual(db.tables.knowledge_collections.at(-1), { id: created.id, name: 'Admissions', description: null })
-  const duplicate = await createCollection({ name: 'student handbook', description: '' })
-  assert.deepEqual(duplicate, { ok: false, error: 'A collection with this name already exists.' })
-  assert.equal((await createCollection({ name: 'A', description: '' })).ok, false)
+  assert.deepEqual(db.tables.knowledge_collections.at(-1), { id: created.id, name: 'Admissions', description: null, access_area: 'public' })
+  const duplicate = await createCollection({ name: 'student handbook', description: '', area: 'authenticated' })
+  assert.deepEqual(duplicate, { ok: false, error: 'A category with this name already exists.' })
+  assert.equal((await createCollection({ name: 'A', description: '', area: 'public' })).ok, false)
+  // A collection must belong to exactly one knowledge area.
+  for (const area of [undefined, '', 'legacy', 'everyone']) {
+    assert.deepEqual(await createCollection({ name: 'Scholarships', description: '', area }), { ok: false, error: 'Choose a knowledge area.' })
+  }
+  assert.equal(db.tables.knowledge_collections.length, 2)
 })
 
-test('moving a source or manual entry changes only its collection (and the source position in it), never duplicating it', async () => {
-  const db = database({ ...seed(), knowledge_collections: [...seed().knowledge_collections, { id: ADMISSIONS, name: 'Admissions', description: null }] })
+test('moving a source or manual entry goes through the database function, never duplicating it', async () => {
+  const db = database({ ...seed(), knowledge_collections: [...seed().knowledge_collections, { id: ADMISSIONS, name: 'Admissions', description: null, access_area: 'authenticated' }] })
   const { moveToCollection } = loadActions(db)
   assert.deepEqual(await moveToCollection({ kind: 'source', id: WUP, collectionId: ADMISSIONS }), { ok: true })
   assert.deepEqual(await moveToCollection({ kind: 'manual', id: ENTRY, collectionId: HANDBOOK }), { ok: true })
-  assert.deepEqual(db.log.map((l) => [l.table, l.operation, l.values]), [
-    // A moved source goes to the end of its new collection.
-    ['documents', 'update', { collection_id: ADMISSIONS, sort_order: 1 }],
-    ['guidelines', 'update', { collection_id: HANDBOOK }],
+  assert.deepEqual(db.log.map((l) => [l.rpc, l.args]), [
+    ['move_knowledge_item', { p_kind: 'source', p_id: WUP, p_collection_id: ADMISSIONS, p_confirm_public: false }],
+    ['move_knowledge_item', { p_kind: 'manual', p_id: ENTRY, p_collection_id: HANDBOOK, p_confirm_public: false }],
   ])
+  assert.equal(db.log.some((l) => l.operation), false, 'no direct table writes')
   assert.equal(db.tables.documents.length, 1)
   assert.equal(db.tables.guidelines.length, 1)
   assert.equal(db.tables.documents[0].collection_id, ADMISSIONS)
-  // Back to Uncategorized.
-  assert.deepEqual(await moveToCollection({ kind: 'source', id: WUP, collectionId: null }), { ok: true })
-  assert.equal(db.tables.documents[0].collection_id, null)
+  // The manual entry took its new area's access.
+  assert.equal(db.tables.guidelines[0].visibility, 'authenticated')
   assert.equal((await moveToCollection({ kind: 'source', id: 'not-a-uuid', collectionId: null })).ok, false)
+  assert.deepEqual(await moveToCollection({ kind: 'source', id: WUP, collectionId: MISSING }), { ok: false, error: 'That category no longer exists. Refresh the page and try again.' })
+})
+
+test('restricted content moves into Visitor Information only when the admin confirms it', async () => {
+  const db = database({ ...seed(), knowledge_collections: [...seed().knowledge_collections, { id: ADMISSIONS, name: 'Admissions', description: null, access_area: 'public' }] })
+  const { moveToCollection } = loadActions(db)
+  const refused = await moveToCollection({ kind: 'source', id: WUP, collectionId: ADMISSIONS })
+  assert.equal(refused.ok, false)
+  assert.match(refused.error, /approved for the public/)
+  assert.equal(db.tables.documents[0].visibility, 'authenticated')
+  assert.deepEqual(await moveToCollection({ kind: 'source', id: WUP, collectionId: ADMISSIONS, confirmPublic: true }), { ok: true })
+  assert.equal(db.log.at(-1).args.p_confirm_public, true)
+  assert.equal(db.tables.documents[0].visibility, 'public')
+})
+
+test('a legacy collection is assigned to an area explicitly; Visitor Information needs confirmation', async () => {
+  const db = database({ ...seed(), knowledge_collections: [{ id: HANDBOOK, name: 'Student Handbook', description: null, access_area: null }] })
+  const { assignCollectionArea } = loadActions(db)
+  assert.equal((await assignCollectionArea({ id: HANDBOOK, area: 'public' })).ok, false)
+  assert.equal(db.log.length, 0, 'refused before reaching the database')
+  assert.deepEqual(await assignCollectionArea({ id: HANDBOOK, area: 'authenticated' }), { ok: true })
+  assert.equal(db.tables.knowledge_collections[0].access_area, 'authenticated')
+  assert.deepEqual(await assignCollectionArea({ id: HANDBOOK, area: 'public', confirmPublic: true }), { ok: true })
+  assert.deepEqual(db.log.map((l) => l.args.p_confirm_public), [false, true])
+  assert.equal((await assignCollectionArea({ id: HANDBOOK, area: 'legacy' })).ok, false)
 })
 
 test('a collection with sources cannot be deleted; an empty one can', async () => {
-  const db = database(seed())
+  const db = database({ ...seed(), knowledge_collections: [...seed().knowledge_collections, { id: ADMISSIONS, name: 'Admissions', description: null, access_area: 'authenticated' }] })
   const { deleteCollection, moveToCollection } = loadActions(db)
   const refused = await deleteCollection(HANDBOOK)
-  assert.deepEqual(refused, { ok: false, error: 'This collection contains 1 source. Move it to another collection before deleting the collection.' })
-  assert.equal(db.tables.knowledge_collections.length, 1)
+  assert.deepEqual(refused, { ok: false, error: 'This category contains 1 document. Move it to another category before deleting the category.' })
+  assert.equal(db.tables.knowledge_collections.length, 2)
   assert.equal(db.tables.documents.length, 1, 'knowledge is never cascaded away')
   assert.equal(db.log.some((l) => l.operation === 'delete'), false)
 
-  await moveToCollection({ kind: 'source', id: WUP, collectionId: null })
+  await moveToCollection({ kind: 'source', id: WUP, collectionId: ADMISSIONS })
   assert.deepEqual(await deleteCollection(HANDBOOK), { ok: true })
-  assert.equal(db.tables.knowledge_collections.length, 0)
+  assert.equal(db.tables.knowledge_collections.length, 1)
   assert.equal(db.tables.documents.length, 1)
 })
 
 test('only admins can manage collections', async () => {
   const db = database(seed())
   const actions = loadActions(db, false)
-  await assert.rejects(actions.createCollection({ name: 'Scholarships', description: '' }))
+  await assert.rejects(actions.createCollection({ name: 'Scholarships', description: '', area: 'public' }))
+  await assert.rejects(actions.assignCollectionArea({ id: HANDBOOK, area: 'authenticated' }))
   await assert.rejects(actions.moveToCollection({ kind: 'source', id: WUP, collectionId: null }))
   await assert.rejects(actions.deleteCollection(HANDBOOK))
   assert.equal(db.log.length, 0)
@@ -184,7 +239,10 @@ test('uploads and text sources are assigned to the collection they were created 
   const documents = fs.readFileSync(path.join(root, 'app/admin/documents/actions.ts'), 'utf8')
   assert.match(documents, /collectionId: z\.uuid\(\)\.nullable\(\)\.default\(null\)/)
   assert.match(documents, /collection_id: collectionId,/)
-  assert.match(documents, /collection_id: collectionId \|\| null/)
+  assert.ok(documents.includes('collectionId: collectionId || null'))
+  assert.ok(documents.includes('collection_id: text.collectionId,'))
+  // Add information resolves the area's internal category instead of asking for one.
+  assert.ok(documents.includes('resolveAreaCollection(supabase, info.access, info.name)'))
 })
 
 test('the migration preserves existing data and leaves retrieval untouched', () => {
@@ -230,10 +288,5 @@ test('reordering source cards saves only sort_order, for every source of the col
   assert.equal((await loadActions(db, false).reorderCollectionSources({ collectionId: HANDBOOK, ids: [A] }).catch(() => ({ ok: false }))).ok, false, 'admins only')
 })
 
-test('a source moved into a collection goes to its end', async () => {
-  const db = database({ ...reorderSeed(), knowledge_collections: [...seed().knowledge_collections, { id: ADMISSIONS, name: 'Admissions', description: null }] })
-  const { moveToCollection } = loadActions(db)
-  await moveToCollection({ kind: 'source', id: A, collectionId: ADMISSIONS })
-  await moveToCollection({ kind: 'source', id: B, collectionId: ADMISSIONS })
-  assert.deepEqual(db.tables.documents.filter((d) => d.collection_id === ADMISSIONS).map((d) => [d.id, d.sort_order]), [[A, 1], [B, 2]])
-})
+// "A moved source goes to the end of its new collection" is now done by move_knowledge_item
+// and tested on a real Postgres in knowledge-areas-db.test.mjs.

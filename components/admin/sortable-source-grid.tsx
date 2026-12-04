@@ -24,7 +24,7 @@ export function SortableSourceGrid({ collectionId, sourceIds, cards }: { collect
       id={`source-grid-${collectionId ?? "uncategorized"}`}
       cards={cards}
       noun="source"
-      label="Sources and entries"
+      label="Source documents"
       onSave={save}
     />
   )

@@ -10,6 +10,8 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { requireAdmin } from "@/lib/auth"
 import { getBranding } from "@/lib/branding"
 import { formatDate } from "@/lib/datetime"
+import { areaForAccess, areaHref, areaName } from "@/lib/knowledge/areas"
+import { getCollections } from "@/lib/knowledge/collection-area"
 import { collectionHref } from "@/lib/knowledge/collections"
 import { readGuideReference } from "@/lib/knowledge/topics"
 import { PDF, TEXT } from "@/lib/sources"
@@ -22,12 +24,12 @@ export default async function SectionReviewPage({ params, searchParams }: PagePr
   const { created } = await searchParams
   if (!z.uuid().safeParse(id).success) notFound()
   const db = await createClient()
-  const [{ data: section, error }, { data: categories, error: categoryError }, { data: offices, error: officeError }, { timezone }, { data: collections }] = await Promise.all([
+  const [{ data: section, error }, { data: categories, error: categoryError }, { data: offices, error: officeError }, { timezone }, collections] = await Promise.all([
     db.from("guidelines").select("*, documents(id, title, file_name, file_path, mime_type, collection_id, knowledge_collections(id, name)), knowledge_collections(id, name), guideline_steps(step_number, title, description)").eq("id", id).maybeSingle(),
     db.from("guideline_categories").select("id, name").order("sort_order").order("name"),
     db.from("offices").select("id, name").order("name"),
     getBranding(),
-    db.from("knowledge_collections").select("id, name").order("name"),
+    getCollections(db),
   ])
   if (error || categoryError || officeError) throw new Error("The section could not be loaded.")
   if (!section) notFound()
@@ -49,11 +51,14 @@ export default async function SectionReviewPage({ params, searchParams }: PagePr
   const collectionId = source ? source.collection_id : section.collection_id
   const collectionName = (source ? source.knowledge_collections?.name : section.knowledge_collections?.name) ?? "Uncategorized"
   const backHref = source ? `/admin/documents/${source.id}` : collectionHref(collectionId)
+  const areaAccess = collections.data.find((c) => c.id === collectionId)?.access_area ?? null
+  const moveTargets = collections.data.map(({ id, name, access_area }) => ({ id, name, access_area }))
 
   const editor = (
     <GuideEditor
       key={section.updated_at}
       fromSource={fromSource}
+      accessArea={areaForAccess(areaAccess)?.name ?? null}
       paged={source?.mime_type === PDF}
       backHref={backHref}
       categories={categories ?? []}
@@ -82,6 +87,8 @@ export default async function SectionReviewPage({ params, searchParams }: PagePr
         <ol className="flex min-w-0 flex-wrap items-center gap-1.5 text-muted-foreground">
           <li><Link href="/admin/knowledge" className="hover:text-foreground hover:underline">Knowledge Library</Link></li>
           <li aria-hidden="true"><ChevronRight className="size-3.5" /></li>
+          <li className="max-w-48 truncate"><Link href={areaHref(areaAccess)} className="hover:text-foreground hover:underline">{areaName(areaAccess)}</Link></li>
+          <li aria-hidden="true"><ChevronRight className="size-3.5" /></li>
           <li className="max-w-64 truncate"><Link href={collectionHref(collectionId)} className="hover:text-foreground hover:underline">{collectionName}</Link></li>
           <li aria-hidden="true"><ChevronRight className="size-3.5" /></li>
           {source && (
@@ -104,7 +111,7 @@ export default async function SectionReviewPage({ params, searchParams }: PagePr
             Last updated <time dateTime={section.updated_at}>{formatDate(section.updated_at, timezone, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</time>
           </p>
           {!fromSource && (
-            <MoveToCollectionButton kind="manual" id={section.id} title={section.title} currentCollectionId={section.collection_id} collections={collections ?? []} />
+            <MoveToCollectionButton kind="manual" id={section.id} title={section.title} currentCollectionId={section.collection_id} collections={moveTargets} access={section.visibility} />
           )}
         </div>
       </div>

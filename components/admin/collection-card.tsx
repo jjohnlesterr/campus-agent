@@ -6,7 +6,7 @@ import { type CollectionSummary, UNCATEGORIZED, collectionHref } from "@/lib/kno
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
-/** One collection on the Knowledge Library root. The whole card opens it. */
+/** One category (knowledge_collections row) in a knowledge area. The whole card opens it. */
 export function CollectionCard({ collection, timezone }: { collection: CollectionSummary; timezone: string }) {
   const uncategorized = collection.id === UNCATEGORIZED
   const Icon = uncategorized ? Inbox : Folder
@@ -20,7 +20,7 @@ export function CollectionCard({ collection, timezone }: { collection: Collectio
           {collection.name}
         </Link>
       </h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">{plural(collection.sources, "source")}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{plural(collection.sources, "document")}</p>
       {collection.description && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{collection.description}</p>}
       {collection.sources > 0 && (
         <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">

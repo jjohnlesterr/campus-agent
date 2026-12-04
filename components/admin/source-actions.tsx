@@ -9,6 +9,7 @@ import { type CollectionOption, MoveToCollectionDialog } from "@/components/admi
 import { EditSourceDetailsDialog } from "@/components/admin/source-details-dialog"
 import { checkSourceFile, uploadSourceFile } from "@/components/admin/source-uploader"
 import { useToast } from "@/components/shared/toast"
+import type { KnowledgeAccess } from "@/lib/knowledge-access"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -26,13 +27,17 @@ type Props = {
   otherSectionCount: number
   collectionId: string | null
   collections: CollectionOption[]
+  /** Current access of the source (moving restricted content into Visitor Information needs confirmation). */
+  access: KnowledgeAccess
+  /** Categories are internal in the knowledge areas: moving is offered for legacy items only. */
+  allowMove?: boolean
 }
 
 type Open = "details" | "replace" | "move" | "archive" | "delete" | null
 
 // Source-level actions (View, Replace, Edit details, Move to collection, Archive/Restore, Delete). Analyze with AI lives in
 // the Knowledge Sections header, next to the sections it creates.
-export function SourceActions({ id, title, description, status, isPdf, isText, fileUrl, publishedCount, otherSectionCount, collectionId, collections }: Props) {
+export function SourceActions({ id, title, description, status, isPdf, isText, fileUrl, publishedCount, otherSectionCount, collectionId, collections, access, allowMove = true }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState<Open>(null)
   const [pending, startTransition] = useTransition()
@@ -78,7 +83,7 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
           </Button>
         )}
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="icon-lg" aria-label="More source actions" />}>
+          <DropdownMenuTrigger render={<Button variant="outline" size="icon-lg" aria-label="More information actions" />}>
             <MoreHorizontal aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto min-w-44">
@@ -86,25 +91,27 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
               <Pencil aria-hidden="true" />
               Edit details
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setOpen("move")}>
-              <FolderInput aria-hidden="true" />
-              Move to collection
-            </DropdownMenuItem>
+            {allowMove && (
+              <DropdownMenuItem onClick={() => setOpen("move")}>
+                <FolderInput aria-hidden="true" />
+                Move to category
+              </DropdownMenuItem>
+            )}
             {archived ? (
-              <DropdownMenuItem onClick={() => run(() => restoreDocument(id), "Source restored. Its sections stay Archived until you restore them.")}>
+              <DropdownMenuItem onClick={() => run(() => restoreDocument(id), "Information restored. Its sections stay Archived until you restore them.")}>
                 <ArchiveRestore aria-hidden="true" />
-                Restore source
+                Restore
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem disabled={processing} onClick={() => setOpen("archive")}>
                 <Archive aria-hidden="true" />
-                Archive source
+                Archive
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" disabled={processing} onClick={() => setOpen("delete")}>
               <Trash2 aria-hidden="true" />
-              Delete source
+              Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -116,7 +123,7 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
         source={{ id, title, description }}
         open={open === "details"}
         onOpenChange={(next) => setOpen(next ? "details" : null)}
-        onSaved={() => { setNotice(null); showToast("Source details updated.") }}
+        onSaved={() => { setNotice(null); showToast("Details updated.") }}
       />
       {toast}
 
@@ -126,6 +133,7 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
         title={title}
         currentCollectionId={collectionId}
         collections={collections}
+        access={access}
         open={open === "move"}
         onOpenChange={(next) => { if (!next) setOpen(null) }}
         onMoved={(target) => { setNotice(`Moved to ${collections.find((c) => c.id === target)?.name ?? "Uncategorized"}.`); router.refresh() }}
@@ -138,13 +146,13 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
           <DialogHeader>
             <DialogTitle>Archive “{title}”?</DialogTitle>
             <DialogDescription>
-              The source and all of its sections will be archived. WupAgent and students stop using them right away. Nothing is deleted, and you can restore the source later.
+              This information and all of its sections will be archived. WupAgent and students stop using them right away. Nothing is deleted, and you can restore it later.
             </DialogDescription>
           </DialogHeader>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button variant="outline" size="lg" disabled={pending} onClick={() => close(false)}>Cancel</Button>
-            <Button size="lg" disabled={pending} onClick={() => run(() => archiveDocument(id), "Source archived.")}>{pending ? "Archiving…" : "Archive source"}</Button>
+            <Button size="lg" disabled={pending} onClick={() => run(() => archiveDocument(id), "Information archived.")}>{pending ? "Archiving…" : "Archive"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -155,7 +163,7 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
             <DialogTitle>Delete “{title}”?</DialogTitle>
             <DialogDescription>
               {publishedCount > 0
-                ? `This source has ${publishedCount} Published ${publishedCount === 1 ? "section" : "sections"} that WupAgent uses. Move them to Draft or archive the source instead.`
+                ? `This information has ${publishedCount} Published ${publishedCount === 1 ? "section" : "sections"} that WupAgent uses. Move them to Draft or archive it instead.`
                 : `The file${otherSectionCount ? ` and its ${otherSectionCount} Draft/Archived ${otherSectionCount === 1 ? "section" : "sections"}` : ""} will be permanently deleted. This cannot be undone.`}
             </DialogDescription>
           </DialogHeader>

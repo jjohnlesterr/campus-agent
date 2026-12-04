@@ -28,7 +28,7 @@ export function EditSourceDetailsDialog({ source, open, onOpenChange, onSaved }:
     <Dialog open={open} onOpenChange={(next) => { if (!pending) onOpenChange(next) }}>
       <DialogContent className="sm:max-w-md" showCloseButton={!pending}>
         <DialogHeader>
-          <DialogTitle>Edit source details</DialogTitle>
+          <DialogTitle>Edit document details</DialogTitle>
           <DialogDescription>Only the title and description change. The file, its knowledge sections and their status stay the same.</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so it starts from the current details every time. */}
@@ -64,7 +64,7 @@ function DetailsForm({ source, onPendingChange, onCancel, onSaved }: {
         onSaved()
         router.refresh()
       } catch {
-        setError("The source details could not be saved. Please try again.")
+        setError("The document details could not be saved. Please try again.")
       } finally {
         busy(false)
       }
@@ -76,7 +76,7 @@ function DetailsForm({ source, onPendingChange, onCancel, onSaved }: {
       <Field id={`source-title-${source.id}`} label="Title">
         <Input id={`source-title-${source.id}`} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required disabled={pending} aria-invalid={!!error && title.trim().length < 2} />
       </Field>
-      <Field id={`source-description-${source.id}`} label="Description" optional hint="Admin note shown on the source card. Not used to answer students.">
+      <Field id={`source-description-${source.id}`} label="Description" optional hint="Admin note shown on the document card. Not used to answer students.">
         <textarea
           id={`source-description-${source.id}`}
           value={description}

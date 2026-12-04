@@ -1,28 +1,28 @@
 import { ArrowRight, FileText, ImageIcon, NotebookPen, TextQuote } from "lucide-react"
 import Link from "next/link"
 
-import { describeStatus } from "@/app/admin/documents/document-stats"
 import { AccessBadge } from "@/components/admin/source-access-control"
 import { StatusBadge } from "@/components/shared/status-badge"
 import type { KnowledgeAccess } from "@/lib/knowledge-access"
 import { formatDate } from "@/lib/datetime"
-import type { LibraryItem } from "@/lib/knowledge/library"
+import { type LibraryItem, documentWorkflowStatus } from "@/lib/knowledge/library"
 import { sourceFormat, sourceTypeLabel } from "@/lib/sources"
 import type { SourceType } from "@/lib/sources"
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
 /**
- * One Knowledge Library card: a document source (PDF/image), a text source or an older
- * manual entry. The whole card opens it;
- * `menu` (e.g. Move to collection) sits above the card link.
+ * One card in a category: a document (PDF/image), a text source or an older manual entry.
+ * The whole card opens it; `menu` (e.g. Move to category) sits above the card link.
  */
 export function LibraryCard({ item, timezone, thumbnailUrl, menu, access }: { item: LibraryItem; timezone: string; thumbnailUrl?: string; menu?: React.ReactNode; access?: KnowledgeAccess }) {
   const href = item.kind === "source" ? `/admin/documents/${item.id}` : `/admin/knowledge/${item.id}`
   const format = item.kind === "source" ? sourceFormat(item.mimeType) : null
   // PDFs and text sources are analyzed into sections; images are reference files.
   const analyzable = format === "pdf" || format === "text"
-  const status = item.kind === "source" ? describeStatus(item.status) : { tone: item.status, label: undefined }
+  const status = item.kind === "source"
+    ? documentWorkflowStatus({ status: item.status, analyzable, published: item.counts.published, drafts: item.counts.draft })
+    : { tone: item.status, label: undefined }
 
   let meta: string
   let description: string
@@ -34,7 +34,7 @@ export function LibraryCard({ item, timezone, thumbnailUrl, menu, access }: { it
     // The admin's own description first, then the AI overview.
     description = item.description ?? item.summary
       ?? (analyzable
-        ? item.status === "uploaded" ? format === "pdf" ? "Not analyzed yet. Open it and choose Analyze with AI." : "Not organized yet. Open it and choose Organize with AI." : typeLabel
+        ? item.status === "uploaded" ? format === "pdf" ? "Not analyzed yet. Open it and choose Analyze information." : "Not organized yet. Open it and choose Organize information." : typeLabel
         : "Reference image for admins and the campus map.")
   } else {
     meta = item.category ? `Manual Entry · ${item.category}` : "Manual Entry"

@@ -26,19 +26,30 @@ export function AccessBadge({ access }: { access: KnowledgeAccess }) {
 }
 
 /**
- * Who may read a source and its sections. Changing it applies to every section of the
- * source at once, after a confirmation.
+ * Who may read a source and its sections. In a knowledge area the area sets it (shown, not
+ * editable). A legacy source can be changed here; it applies to every section of the source
+ * at once, after a confirmation.
  */
-export function SourceAccessControl({ id, access }: { id: string; access: KnowledgeAccess }) {
+export function SourceAccessControl({ id, access, areaName = null }: { id: string; access: KnowledgeAccess; areaName?: string | null }) {
   const next: KnowledgeAccess = access === "public" ? "authenticated" : "public"
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
+  if (areaName) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+        <span className="text-xs text-muted-foreground">Access</span>
+        <AccessBadge access={access} />
+        <span className="text-xs text-muted-foreground">Set by {areaName}. {ACCESS_DESCRIPTIONS[access]}</span>
+      </div>
+    )
+  }
+
   function confirm() {
     setError(null)
     startTransition(async () => {
-      const result = await setSourceAccess({ id, visibility: next }).catch(() => null)
+      const result = await setSourceAccess({ id, visibility: next, confirmPublic: next === "public" }).catch(() => null)
       if (!result?.ok) {
         setError(result?.error ?? "Access could not be updated. Please try again.")
         return
@@ -61,8 +72,8 @@ export function SourceAccessControl({ id, access }: { id: string; access: Knowle
             <DialogTitle>Make this source {ACCESS_LABELS[next]}?</DialogTitle>
             <DialogDescription>
               {next === "public"
-                ? "This source and all of its sections become available to guests, registered users and verified students once published. Only choose this for information the university has approved for the public."
-                : "This source and all of its sections become available only to verified students and administrators. Guests and unverified users stop seeing them right away."}
+                ? "This document and all of its sections become available to guests, registered users and verified students once published. Only choose this for information the university has approved for the public."
+                : "This document and all of its sections become available only to verified students and administrators. Guests and unverified users stop seeing them right away."}
             </DialogDescription>
           </DialogHeader>
           {error && (

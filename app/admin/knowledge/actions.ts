@@ -4,8 +4,11 @@ import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { requireAdmin } from "@/lib/auth"
+import { getCollection } from "@/lib/knowledge/collection-area"
 import { createClient } from "@/lib/supabase/server"
+import { isRichContent, normalizeSectionContent, richToPlainText } from "@/lib/knowledge/rich-text"
 import { namesOffice, readGuideReference, topicKey } from "@/lib/knowledge/topics"
+import { ingestDocument } from "@/lib/rag/ingest"
 import { PDF, isAnalyzable } from "@/lib/sources"
 
 function revalidate(id?: string, documentId?: string | null) {
@@ -17,7 +20,7 @@ function revalidate(id?: string, documentId?: string | null) {
 
 /** Short summary for School Guides when an entry has none: the start of its content. */
 function excerpt(content: string) {
-  const text = content.replace(/\s+/g, " ").trim()
+  const text = (isRichContent(content) ? richToPlainText(content) : content).replace(/\s+/g, " ").trim()
   return text.length > 300 ? `${text.slice(0, 297).trimEnd()}…` : text
 }
 
@@ -27,12 +30,15 @@ const editSchema = z.object({
   title: z.string().trim().min(2, "Enter a title.").max(200),
   categoryId: z.uuid("Choose a category."),
   description: z.string().trim().max(1000),
-  content: z.string().trim().min(1, "Add the section content.").max(20000),
+  // Rich text is stored as sanitized HTML (normalizeSectionContent), which is longer than its text.
+  content: z.string().trim().min(1, "Add the section content.").max(200000, "This section is too long. Split it into smaller sections.").transform(normalizeSectionContent).pipe(z.string().min(1, "Add the section content.")),
   requirements: z.array(z.string().trim().min(1).max(2000)).max(100),
   steps: z.array(stepSchema).max(100),
   pages: z.array(z.number().int().positive("Use positive page numbers.")).max(200),
   referenceNote: z.string().trim().max(300),
   visibility: z.enum(["public", "authenticated"]),
+  // Legacy entries only: the admin confirmed that restricted information may become public.
+  confirmPublic: z.boolean().default(false),
   responsibleOfficeId: z.uuid().nullable(), intent: z.enum(["draft", "published"]), reviewed: z.boolean(),
 })
 export type GuideEditInput = z.input<typeof editSchema>
@@ -48,11 +54,20 @@ export async function saveGuide(input: GuideEditInput): Promise<SaveGuideResult>
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the section fields." }
   const values = parsed.data
   const db = await createClient()
-  const { data: guide, error: guideError } = await db.from("guidelines").select("id, source_document_id, source_reference").eq("id", values.id).single()
+  const { data: guide, error: guideError } = await db.from("guidelines").select("id, slug, source_document_id, source_reference, collection_id, visibility").eq("id", values.id).single()
   if (guideError || !guide) return { ok: false, error: "The section could not be loaded." }
 
   const fromSource = !!guide.source_document_id
   let visibility = values.visibility
+  // A manual entry in a knowledge area has the area's access (the database enforces it too).
+  if (!fromSource && guide.collection_id) {
+    const { data: collection } = await getCollection(db, guide.collection_id)
+    if (collection?.access_area) visibility = collection.access_area
+  }
+  // Legacy entries: making restricted information public stays an explicit choice.
+  if (!fromSource && visibility === "public" && guide.visibility === "authenticated" && !values.confirmPublic) {
+    return { ok: false, error: "Confirm that this information is approved for the public before making it Public." }
+  }
   let sourceReference = values.referenceNote || null
   if (fromSource) {
     if (values.intent === "published" && !values.reviewed) return { ok: false, error: "Review the original source and confirm the section before publishing." }
@@ -62,18 +77,20 @@ export async function saveGuide(input: GuideEditInput): Promise<SaveGuideResult>
       db.from("document_chunks").select("metadata").eq("document_id", guide.source_document_id!).limit(1).maybeSingle(),
     ])
     if (sourceError || !source) return { ok: false, error: "The original source could not be verified." }
-    // PDF sections cite pages; text sources have none and are cited by their title.
-    if (source.mime_type === PDF && !values.pages.length) return { ok: false, error: "Add at least one page reference." }
+    // Sections extracted from a PDF cite pages; text sources have none, and sections an admin
+    // wrote for a supporting PDF may leave the page out.
+    const extracted = /^source-[0-9a-f-]{36}-[0-9a-f]{24}$/.test(guide.slug)
+    if (source.mime_type === PDF && extracted && !values.pages.length) return { ok: false, error: "Add at least one page reference." }
     if (values.intent === "published" && source.status === "archived") return { ok: false, error: "Restore the source before publishing its sections." }
     const pageCount = (sample?.metadata as { page_count?: number } | null)?.page_count
     if (pageCount && values.pages.some(page => page > pageCount)) return { ok: false, error: `Use page numbers from the source (1–${pageCount}).` }
     visibility = source.visibility
-    sourceReference = JSON.stringify({ version: 1, topic: ref?.topic ?? values.title.toLowerCase(), chunkIds: ref?.chunkIds ?? [], pages: [...new Set(values.pages)].sort((a, b) => a - b) })
+    sourceReference = JSON.stringify({ version: 1, topic: ref?.topic ?? values.title.toLowerCase(), chunkIds: ref?.chunkIds ?? [], pages: [...new Set(values.pages)].sort((a, b) => a - b), ...(ref?.note && { note: ref.note }) })
   }
   if (values.responsibleOfficeId) {
     const { data: office, error } = await db.from("offices").select("name, short_name").eq("id", values.responsibleOfficeId).single()
     if (error || !office) return { ok: false, error: "The responsible office could not be found." }
-    if (fromSource && !namesOffice(values.content, office)) return { ok: false, error: "The responsible office must be named in the extracted content." }
+    if (fromSource && !namesOffice(isRichContent(values.content) ? richToPlainText(values.content) : values.content, office)) return { ok: false, error: "The responsible office must be named in the extracted content." }
   }
 
   // Stage as Draft before touching child rows: partially saved steps are never student-visible.
@@ -174,8 +191,12 @@ export async function setGuideStatuses(ids: string[], intent: "draft" | "publish
 
 const sectionTextSchema = z.object({
   title: z.string().trim().min(2, "Enter a title (at least 2 characters).").max(200, "Use 200 characters or fewer for the title."),
-  content: z.string().trim().min(1, "Add the section text.").max(20000, "Keep a section under 20,000 characters."),
+  // Text from the rich text editor is sanitized here (allowlisted HTML) before it is stored.
+  content: z.string().trim().min(1, "Add the section text.").max(200000, "This section is too long. Split it into smaller sections.")
+    .transform(normalizeSectionContent).pipe(z.string().min(1, "Add the section text.")),
   pages: z.array(z.number().int().positive("Use positive page numbers.")).max(200),
+  /** Optional source reference shown with the citation ("Student Handbook 2026, Section 5.3"). */
+  note: z.string().trim().max(300, "Use 300 characters or fewer for the source reference.").optional().default(""),
 })
 
 /** Page count recorded at extraction, when known. */
@@ -192,13 +213,13 @@ function pagesError(pages: number[], pageCount: number | null) {
  * Saves a section's title, pages and text. The section keeps its status: edits to a
  * Published section are used in answers once saved (the admin saving it is the review).
  */
-export async function saveSectionText(input: { id: string; updatedAt: string; title: string; content: string; pages: number[] }): Promise<SaveGuideResult> {
+export async function saveSectionText(input: { id: string; updatedAt: string; title: string; content: string; pages: number[]; note?: string }): Promise<SaveGuideResult> {
   await requireAdmin()
   const ids = z.object({ id: z.uuid(), updatedAt: z.iso.datetime({ offset: true }) }).safeParse(input)
   const parsed = sectionTextSchema.safeParse(input)
   if (!ids.success) return { ok: false, error: "Invalid section." }
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the section." }
-  const { title, content, pages } = parsed.data
+  const { title, content, pages, note } = parsed.data
   const db = await createClient()
   const { data: guide, error: guideError } = await db.from("guidelines").select("source_document_id, source_reference, description").eq("id", input.id).single()
   if (guideError || !guide?.source_document_id) return { ok: false, error: "The section could not be loaded." }
@@ -209,25 +230,37 @@ export async function saveSectionText(input: { id: string; updatedAt: string; ti
   const { data: saved, error } = await db.from("guidelines").update({
     title, content,
     description: guide.description?.trim() ? guide.description : excerpt(content),
-    source_reference: JSON.stringify({ version: 1, topic: ref?.topic ?? topicKey(title), chunkIds: ref?.chunkIds ?? [], pages }),
+    source_reference: JSON.stringify({ version: 1, topic: ref?.topic ?? topicKey(title), chunkIds: ref?.chunkIds ?? [], pages, ...(note && { note }) }),
   }).eq("id", input.id).eq("updated_at", input.updatedAt).select("id").maybeSingle()
   revalidate(input.id, guide.source_document_id)
   if (error) return { ok: false, error: "The section could not be saved. Please try again." }
   return saved ? { ok: true } : { ok: false, error: "This section changed since you opened it. Reload the page before editing again." }
 }
 
-/** Adds an admin-written section to a source. It starts as Draft, like AI-extracted sections. */
-export async function addSourceSection(input: { documentId: string; title: string; content: string; pages: number[] }): Promise<SaveGuideResult> {
+/**
+ * Adds an admin-written section to a source (written in the rich text editor, no AI). It
+ * starts as Draft, like AI-extracted sections. A supporting PDF that was never processed has
+ * its text extracted first (no AI): that checks page references and makes the information
+ * Ready, so its sections reach School Guides once they are published.
+ */
+export async function addSourceSection(input: { documentId: string; title: string; content: string; pages: number[]; note?: string }): Promise<SaveGuideResult> {
   await requireAdmin()
   const parsed = sectionTextSchema.safeParse(input)
   if (!z.uuid().safeParse(input.documentId).success) return { ok: false, error: "Invalid source." }
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the section." }
-  const { title, content, pages } = parsed.data
+  const { title, content, pages, note } = parsed.data
   const db = await createClient()
-  const { data: source, error: sourceError } = await db.from("documents").select("status, mime_type, visibility").eq("id", input.documentId).single()
+  let { data: source, error: sourceError } = await db.from("documents").select("status, mime_type, visibility").eq("id", input.documentId).single()
   if (sourceError || !source) return { ok: false, error: "The source could not be loaded." }
   if (!isAnalyzable(source.mime_type)) return { ok: false, error: "Sections can only be added to PDF and text sources." }
   if (source.status === "archived") return { ok: false, error: "Restore the source before adding sections." }
+  if (source.status === "processing") return { ok: false, error: "This information is being processed. Try again in a moment." }
+  if (source.mime_type === PDF && source.status === "uploaded") {
+    // Text extraction only. If the PDF has no selectable text the section is still added.
+    await ingestDocument(input.documentId)
+    ;({ data: source, error: sourceError } = await db.from("documents").select("status, mime_type, visibility").eq("id", input.documentId).single())
+    if (sourceError || !source) return { ok: false, error: "The source could not be loaded." }
+  }
   const pageProblem = pagesError(pages, await sourcePageCount(db, input.documentId))
   if (pageProblem) return { ok: false, error: pageProblem }
 
@@ -244,7 +277,7 @@ export async function addSourceSection(input: { documentId: string; title: strin
     title, content, description: excerpt(content), sort_order: last + 1,
     slug: `source-${input.documentId}-section-${randomUUID()}`, category_id: category.id,
     source_document_id: input.documentId, visibility: source.visibility, status: "draft",
-    source_reference: JSON.stringify({ version: 1, topic: topicKey(title), chunkIds: [], pages }),
+    source_reference: JSON.stringify({ version: 1, topic: topicKey(title), chunkIds: [], pages, ...(note && { note }) }),
   })
   revalidate(undefined, input.documentId)
   return error ? { ok: false, error: "The section could not be created. Please try again." } : { ok: true }
