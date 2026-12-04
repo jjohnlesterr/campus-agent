@@ -1,6 +1,6 @@
 // Knowledge Library collections: one organizational level above sources (never nested).
 // Pure helpers shared by the library pages and tests. Collections only group sources for
-// admins; Campus Agent retrieval ignores them.
+// admins. Access comes from the collection's knowledge area (lib/knowledge/areas.ts).
 
 import type { SectionStatus } from "@/lib/knowledge/library"
 
@@ -47,7 +47,7 @@ export function summarizeCollections(collections: CollectionRow[], sources: Sour
   const summaryFor = (id: string) => {
     let summary = summaries.get(id)
     if (!summary) {
-      summary = { id, name: "Uncategorized", description: "Sources that are not in a collection yet. Move them into a collection to keep the library organized.", updatedAt: "", sources: 0, published: 0, drafts: 0, archived: 0 }
+      summary = { id, name: "Uncategorized", description: "Documents that are not in a category yet. Move them into a category to keep the library organized.", updatedAt: "", sources: 0, published: 0, drafts: 0, archived: 0 }
       summaries.set(id, summary)
     }
     return summary
@@ -94,5 +94,5 @@ export function filterCollections(collections: CollectionSummary[], query: strin
 /** Message shown instead of deleting a collection that still has sources. */
 export function nonEmptyCollectionMessage(sourceCount: number) {
   const one = sourceCount === 1
-  return `This collection contains ${sourceCount} ${one ? "source" : "sources"}. Move ${one ? "it" : "them"} to another collection before deleting the collection.`
+  return `This category contains ${sourceCount} ${one ? "document" : "documents"}. Move ${one ? "it" : "them"} to another category before deleting the category.`
 }

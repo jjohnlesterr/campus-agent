@@ -714,6 +714,7 @@ export type Database = {
       }
       knowledge_collections: {
         Row: {
+          access_area: Database["public"]["Enums"]["content_visibility"] | null
           calendar_retrieval_retired: boolean
           created_at: string
           created_by: string | null
@@ -723,6 +724,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          access_area?: Database["public"]["Enums"]["content_visibility"] | null
           calendar_retrieval_retired?: boolean
           created_at?: string
           created_by?: string | null
@@ -732,6 +734,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          access_area?: Database["public"]["Enums"]["content_visibility"] | null
           calendar_retrieval_retired?: boolean
           created_at?: string
           created_by?: string | null
@@ -1049,6 +1052,8 @@ export type Database = {
           user_id: string
           school_email: string | null
           student_id: string | null
+          department_id: string | null
+          program_id: string | null
           status: Database["public"]["Enums"]["verification_status"]
           rejection_reason: string | null
           submitted_at: string
@@ -1064,6 +1069,8 @@ export type Database = {
         Relationships: [
           { foreignKeyName: "student_verifications_user_id_fkey"; columns: ["user_id"]; isOneToOne: true; referencedRelation: "profiles"; referencedColumns: ["id"] },
           { foreignKeyName: "student_verifications_reviewed_by_fkey"; columns: ["reviewed_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "student_verifications_department_id_fkey"; columns: ["department_id"]; isOneToOne: false; referencedRelation: "departments"; referencedColumns: ["id"] },
+          { foreignKeyName: "student_verifications_program_id_fkey"; columns: ["program_id"]; isOneToOne: false; referencedRelation: "programs"; referencedColumns: ["id"] },
         ]
       }
       system_settings: {
@@ -1136,13 +1143,53 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_list_users: {
+        Args: {
+          p_view?: string
+          p_search?: string | null
+          p_department_id?: string | null
+          p_program_id?: string | null
+          p_account_status?: string | null
+          p_verification_status?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          id: string
+          full_name: string | null
+          email: string | null
+          avatar_url: string | null
+          account_status: string
+          created_at: string
+          department_name: string | null
+          program_name: string | null
+          verification_status: string
+          verification_expires_at: string | null
+          school_email: string | null
+          student_id: string | null
+          submitted_at: string | null
+          reviewed_at: string | null
+          verified_at: string | null
+          rejection_reason: string | null
+          reviewer_name: string | null
+          total_count: number
+        }[]
+      }
       request_student_verification: {
-        Args: { p_school_email: string | null; p_student_id: string | null }
+        Args: { p_school_email: string | null; p_student_id: string | null; p_department_id: string; p_program_id: string }
         Returns: Database["public"]["Tables"]["student_verifications"]["Row"]
       }
       review_student_verification: {
         Args: { p_user_id: string; p_decision: Database["public"]["Enums"]["verification_status"]; p_reason?: string | null; p_expires_at?: string | null }
         Returns: Database["public"]["Tables"]["student_verifications"]["Row"]
+      }
+      move_knowledge_item: {
+        Args: { p_kind: "source" | "manual"; p_id: string; p_collection_id: string | null; p_confirm_public?: boolean }
+        Returns: undefined
+      }
+      set_knowledge_collection_area: {
+        Args: { p_collection_id: string; p_area: Database["public"]["Enums"]["content_visibility"]; p_confirm_public?: boolean }
+        Returns: undefined
       }
       retire_calendar_collection: { Args: { collection_uuid: string }; Returns: undefined }
       save_academic_calendar: { Args: { year_id: string; expected_revision: number; original_text: string; publish: boolean; chunks: Json }; Returns: undefined }
