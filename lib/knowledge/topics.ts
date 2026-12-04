@@ -23,6 +23,8 @@ export type GuideTopic = {
   tableReview?: boolean
   /** A numbered procedure in the topic looks malformed or cut off; it is kept as source text for review. */
   procedureReview?: boolean
+  /** Numbered Q&A source: the question structure around this section needs checking (a gap, a repeat, missing text). */
+  structureReview?: boolean
 }
 
 export function cleanTopicTitle(title: string) {
@@ -42,6 +44,10 @@ const referenceSchema = z.object({
   tableReview: z.boolean().optional(),
   /** Set by Analyze with AI when a numbered procedure looks malformed or cut off: check it against the source. */
   procedureReview: z.boolean().optional(),
+  /** Set by analysis of a numbered Q&A source when the question structure around the section needs checking. */
+  structureReview: z.boolean().optional(),
+  /** Source reference an admin added to the section ("Student Handbook 2026, Section 5.3"). */
+  note: z.string().max(300).optional(),
 })
 export type GuideReference = z.infer<typeof referenceSchema>
 export function readGuideReference(value: string | null): GuideReference | null {
@@ -57,10 +63,10 @@ export function referenceLabel(value: string | null) {
   return value ?? "Source reference not recorded"
 }
 export function topicReference(topic: GuideTopic): GuideReference {
-  return { version: 1, topic: topic.key, chunkIds: topic.sections.map(s => s.id), pages: topic.pages, ...(topic.tableReview && { tableReview: true }), ...(topic.procedureReview && { procedureReview: true }) }
+  return { version: 1, topic: topic.key, chunkIds: topic.sections.map(s => s.id), pages: topic.pages, ...(topic.tableReview && { tableReview: true }), ...(topic.procedureReview && { procedureReview: true }), ...(topic.structureReview && { structureReview: true }) }
 }
 
-const sortedPages = (pages: (number | null)[]) => [...new Set(pages.filter((p): p is number => !!p))].sort((a, b) => a - b)
+export const sortedPages = (pages: (number | null)[]) => [...new Set(pages.filter((p): p is number => !!p))].sort((a, b) => a - b)
 
 /**
  * Joins consecutive chunks without repeating the overlap the chunker carries into the
@@ -113,7 +119,7 @@ export function procedureNeedsReview(content: string) {
 }
 
 /** Description and requirements, taken only from the topic's own verbatim text. */
-function finishTopic(topic: GuideTopic, heading: string | null): GuideTopic {
+export function finishTopic(topic: GuideTopic, heading: string | null): GuideTopic {
   // Drop the heading when present; everything else is a verbatim excerpt.
   const at = heading ? topic.content.indexOf(heading) : -1
   const body = (at >= 0 ? topic.content.slice(at + heading!.length) : topic.content).replace(/\s+/g, " ").trim()

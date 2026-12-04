@@ -19,6 +19,16 @@ export function sourceFormat(mimeType: string): SourceFormat {
   return mimeType === PDF ? "pdf" : mimeType === TEXT ? "text" : "image"
 }
 
+/**
+ * Information written section by section in the rich text editor, without a file: stored as a
+ * small text record (its title and description) under this reserved file name. It has no
+ * source text to analyze; its sections are its content.
+ */
+export const MANUAL_FILE_NAME = "manual-information.txt"
+export function isManualEntry(doc: { mime_type: string; file_name: string }) {
+  return doc.mime_type === TEXT && doc.file_name === MANUAL_FILE_NAME
+}
+
 /** PDFs and text sources are analyzed into knowledge sections; images are reference files. */
 export function isAnalyzable(mimeType: string) {
   return sourceFormat(mimeType) !== "image"

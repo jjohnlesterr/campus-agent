@@ -12,12 +12,12 @@ export type GuardrailResult =
   | { handledLocally: false; category: "campus" | "uncertain" }
 
 export const LOCAL_RESPONSES = {
-  greeting: "Hi! I can help with campus procedures, offices, university announcements, and other university information.",
-  thanks: "You're welcome! Ask me anything about campus procedures, offices, or university announcements.",
-  help: "I can help with enrollment, grades, document requests, offices, campus locations, university announcements, and other reliable university information.",
+  greeting: "Hi! I can help with campus procedures, offices, the academic calendar, and other university information.",
+  thanks: "You're welcome! Ask me anything about campus procedures, offices, or the academic calendar.",
+  help: "I can help with enrollment, grades, document requests, offices, campus locations, the academic calendar, and other reliable university information.",
   nonsense: "I'm here to help with university-related questions. Try asking about enrollment, grades, documents, offices, or campus services.",
-  off_topic: "That's outside Campus Agent's scope. I can help with reliable university information and campus processes.",
-  abusive: "I'm here to help with campus-related questions. You can ask about school procedures, offices, announcements, or university information.",
+  off_topic: "That's outside what I can help with. I can help with reliable university information and campus processes.",
+  abusive: "I'm here to help with campus-related questions. You can ask about school procedures, offices, the academic calendar, or university information.",
 } as const
 
 // ---------- Campus signals (checked first; any match passes the message through) ----------

@@ -5,7 +5,7 @@
 // reply pointing to the right office — decided locally, with no AI call.
 
 export const PERSONAL_RECORD_MESSAGE =
-  "Campus Agent can't look up personal records such as grades, balances or schedules. For questions about your own record, please contact the Office of the Registrar or the office that handles it."
+  "I can't look up personal records such as grades, balances or schedules. For questions about your own record, please contact the Office of the Registrar or the office that handles it."
 
 // Lookups of one person's own data only. Procedure questions that mention "my"
 // ("How do I request my transcript?") stay general and are answered from sources.

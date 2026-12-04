@@ -4,9 +4,8 @@
  * file name, title, and card order never grant authority. Renaming a source is safe;
  * replacing it with a new source ID requires a reviewed change here.
  */
-export const SOURCE_UPDATES = [
-  {
-    sourceId: "4628df71-c802-46bf-8747-77e8a81a5d7b",
-    reason: "CECT Agent FAQ: designated university update to older guidance on the topics it covers.",
-  },
-] as const
+export type SourceUpdate = { sourceId: string; reason: string }
+
+// No source is designated right now (the legacy CECT Agent FAQ was deleted on 2026-12-04).
+// To designate a finalized source, add { sourceId: "<its ID>", reason: "<why>" } here.
+export const SOURCE_UPDATES: readonly SourceUpdate[] = []

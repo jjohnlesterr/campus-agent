@@ -1,9 +1,19 @@
 import "server-only"
 
+import { richToRetrievalText } from "@/lib/knowledge/rich-text"
 import { SOURCE_UPDATES } from "@/lib/knowledge/source-precedence"
 import { pageLabel, readGuideReference } from "@/lib/knowledge/topics"
 import { createClient } from "@/lib/supabase/server"
 import type { DbClient } from "@/lib/supabase/types"
+
+/**
+ * Citation of a section: its source and pages, plus the reference an admin added to it
+ * ("Student Handbook 2026, Section 5.3").
+ */
+function citation(base: string, reference: string | null) {
+  const note = readGuideReference(reference)?.note?.trim()
+  return note ? `${base} — ${note}` : base
+}
 
 export type KnowledgePassage = {
   sectionId: string
@@ -28,6 +38,8 @@ export type KnowledgePassage = {
  * checks direct relevance before using an update, not merely shared keywords.
  */
 export async function designatedUpdatePassages(supabase?: DbClient): Promise<KnowledgePassage[]> {
+  // Nothing designated: no query at all.
+  if (SOURCE_UPDATES.length === 0) return []
   supabase ??= await createClient()
   const { data: sources, error: sourceError } = await supabase.from("documents")
     .select("id,title").in("id", SOURCE_UPDATES.map((s) => s.sourceId)).neq("status", "archived")
@@ -51,8 +63,9 @@ export async function designatedUpdatePassages(supabase?: DbClient): Promise<Kno
         documentTitle: title,
         sectionTitle: row.title,
         pageNumber: pages[0] ?? null,
-        sourceLabel: `${title} — ${pages.length ? pageLabel(pages) : row.title}`,
-        content: row.content?.trim() || row.description?.trim() || "",
+        sourceLabel: citation(`${title} — ${pages.length ? pageLabel(pages) : row.title}`, row.source_reference),
+        // Rich text (editor) becomes readable text with Markdown tables; extracted text is unchanged.
+        content: richToRetrievalText(row.content?.trim() || "") || row.description?.trim() || "",
         rank: 0,
       })
     }
@@ -86,7 +99,7 @@ export async function searchKnowledge(question: string, { limit = 5, supabase }:
         documentTitle: row.title,
         pageNumber: null,
         sectionTitle: null,
-        content: row.content,
+        content: richToRetrievalText(row.content),
         rank: row.rank,
         sourceLabel: note ? `${row.title} — ${note}` : row.title,
       }
@@ -97,9 +110,9 @@ export async function searchKnowledge(question: string, { limit = 5, supabase }:
       documentTitle: sourceTitle,
       pageNumber: pages[0] ?? null,
       sectionTitle: row.title,
-      content: row.content,
+      content: richToRetrievalText(row.content),
       rank: row.rank,
-      sourceLabel: pages.length ? `${sourceTitle} — ${pageLabel(pages)}` : sourceTitle,
+      sourceLabel: citation(pages.length ? `${sourceTitle} — ${pageLabel(pages)}` : sourceTitle, reference),
     }
   })
 }

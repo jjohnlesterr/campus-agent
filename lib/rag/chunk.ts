@@ -30,8 +30,38 @@ const HEADING_PATTERNS = [
   /^#{1,6}\s+\S.{2,80}$/, // ## Incomplete Grades (Markdown, in text sources)
 ]
 
-// Table rows and values that look like numbered headings: "5.00 Below 75 Failed", "1.25 96–97 Very Good".
-const TABLE_ROW = /^\d+\.\d{2}\s/
+// Table rows and values that look like numbered headings: "5.00 Below 75 Failed", "1.25 96–97 Very Good",
+// and year rows of a timeline: "1947 PWC received government recognition, with an initial".
+const TABLE_ROW = /^(?:\d+\.\d{2}|(?:1[5-9]|20)\d{2})\s/
+// A numbered question of a Q&A source: "5. What are the official contact numbers …?"
+const QUESTION_HEADING = /^\d{1,3}[.)]\s+\S.{2,240}\?$/
+const NUMBERED_START = /^\d{1,3}[.)]\s+\S/
+const LIST_ITEM = /^(?:[●○•▪◦■□\-–*]\s|\d{1,3}[.)]\s)/
+
+/**
+ * Rejoins a numbered question the PDF wrapped onto the next line(s) ("5. What are … social media"
+ * / "pages of WU-P?"), so the whole question is one heading instead of a truncated one.
+ */
+function joinWrappedQuestions(lines: string[]) {
+  const out: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i]
+    if (NUMBERED_START.test(line) && !line.endsWith("?")) {
+      let end = i
+      let joined = line
+      while (end - i < 3 && lines[end + 1] && !LIST_ITEM.test(lines[end + 1]) && !joined.endsWith("?")) {
+        joined = /\p{L}[-–]$/u.test(joined) ? `${joined}${lines[end + 1]}` : `${joined} ${lines[end + 1]}`
+        end++
+      }
+      if (QUESTION_HEADING.test(joined)) {
+        line = joined
+        i = end
+      }
+    }
+    out.push(line)
+  }
+  return out
+}
 
 /** A heading line as a section label: "## Incomplete Grades" → "Incomplete Grades". */
 function sectionLabel(line: string) {
@@ -40,6 +70,7 @@ function sectionLabel(line: string) {
 
 function isHeading(line: string) {
   const text = line.trim()
+  if (QUESTION_HEADING.test(text)) return true
   if (text.length < 4 || text.length > 90) return false
   if (/^[●○•▪◦■□\-–*]/.test(text)) return false // bullet items are never headings
   if (TABLE_ROW.test(text)) return false
@@ -116,7 +147,7 @@ export function chunkPages(pages: string[], { initialSection = null }: { initial
       paragraph = []
       startsSection = false
     }
-    for (const line of text.split("\n")) {
+    for (const line of joinWrappedQuestions(text.split("\n"))) {
       if (!line) {
         flush()
       } else if (isHeading(line)) {
