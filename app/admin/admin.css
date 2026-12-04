@@ -4,6 +4,19 @@
    Set on :root only while the admin shell is mounted, so portalled dialogs and sheets
    use it too. */
 :root:has(.admin-shell) {
+  /* Neutral dirty-white canvas, white surfaces and neutral borders. Green stays for
+     actions, icons and active navigation (--primary, --accent, --ring are unchanged). */
+  --canvas: #f7f7f5;
+  --background: #ffffff;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --sidebar: #ffffff;
+  --border: #e2e4df;
+  --sidebar-border: #e2e4df;
+  --input: #d3d6cf;
+  --muted: #f2f3f0;
+  --secondary: #f2f3f0;
+
   --success: oklch(0.44 0.11 155);
   --success-surface: oklch(0.965 0.035 155);
   --success-border: oklch(0.86 0.06 155);
@@ -14,7 +27,7 @@
 
 /* Restrained elevation for white surfaces on the canvas. */
 .admin-content .rounded-lg.border.bg-background {
-  box-shadow: 0 1px 2px oklch(0.3 0.04 155 / 0.05);
+  box-shadow: 0 1px 2px oklch(0.3 0 0 / 0.05);
 }
 
 /* Published / Active read as success, not as a primary action. */

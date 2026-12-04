@@ -1,168 +1,122 @@
 import type { LucideIcon } from "lucide-react"
 import {
-  Building2,
+  BadgeCheck,
+  CalendarDays,
   ChevronRight,
   CircleAlert,
   CircleCheck,
-  FileText,
+  Clock,
   Library,
-  Map as MapIcon,
-  Megaphone,
+  Settings,
   TriangleAlert,
+  UserCog,
   Users,
 } from "lucide-react"
 import Link from "next/link"
-import { cn } from "cn"
 
-import { describeStatus } from "@/app/admin/documents/document-stats"
 import { DashboardClock } from "@/components/admin/dashboard-clock"
-import { StatusBadge } from "@/components/shared/status-badge"
+import { UserAvatar } from "@/components/student/user-avatar"
 import { requireAdmin } from "@/lib/auth"
+import { signAvatars } from "@/lib/avatars"
 import { getBranding } from "@/lib/branding"
-import { formatDate, formatTime } from "@/lib/datetime"
+import { formatDate } from "@/lib/datetime"
 import { createClient } from "@/lib/supabase/server"
+import { isMissingSchema } from "@/lib/verification-format"
+import { cn } from "cn"
 
 function greeting(iso: string, timeZone: string) {
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(new Date(iso)))
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
-/** A record saved again later than when it was created (more than a minute apart). */
-const wasUpdated = (row: { created_at: string; updated_at: string }) => Date.parse(row.updated_at) - Date.parse(row.created_at) > 60_000
+type Count = { value: number; ok: true } | { ok: false; reason: "unavailable" | "error" }
+type Check = { label: string; status: "ok" | "attention" | "down"; detail: string; href?: string }
 
-type Readiness = { label: string; status: "ready" | "review" | "failed"; detail: string; note?: string; href: string; icon: LucideIcon }
-type Update = { at: string; action: string; title: string; href: string; status?: { tone: string; label?: string } }
+const PENDING_PREVIEW = 5
 
-// Admin › Dashboard: a compact operational overview — key counts, whether the content and
-// configuration Campus Agent depends on is ready, and the
-// latest changes. Everything is derived from existing records; there is no audit log, so
-// "Recent updates" uses each record's created/updated timestamps.
+// Admin › Dashboard: key counts, recent pending verification requests, quick actions and
+// a compact system status. Every number is a real database count; when a count can't be
+// read (a missing migration or an error) the card says so instead of showing 0.
 export default async function AdminDashboardPage() {
   const profile = await requireAdmin()
   const [supabase, { timezone }] = await Promise.all([createClient(), getBranding()])
   const now = new Date().toISOString()
 
-  const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0)
+  const count = async (query: PromiseLike<{ count: number | null; error: { code?: string } | null }>): Promise<Count> => {
+    const { count: value, error } = await query
+    if (error) {
+      if (!isMissingSchema(error)) console.error("Dashboard count failed", error.code)
+      return { ok: false, reason: isMissingSchema(error) ? "unavailable" : "error" }
+    }
+    return { ok: true, value: value ?? 0 }
+  }
   const head = { count: "exact", head: true } as const
-  // Knowledge Library sources only (the campus map image lives in Admin › Campus Map).
-  const sources = () => supabase.from("documents").select("*", head).neq("document_type", "campus_map")
-  const [
-    publishedSections, draftSections,
-    readySources, failedSources, pendingSources,
-    users,
-    publishedAnnouncements, draftAnnouncements,
-    departments, publishedDepartments, programs,
-    buildings, locations, settings,
-    recent,
-  ] = await Promise.all([
-    count(supabase.from("guidelines").select("*", head).eq("status", "published")),
-    count(supabase.from("guidelines").select("*", head).eq("status", "draft")),
-    count(sources().eq("status", "ready")),
-    count(sources().eq("status", "failed")),
-    count(sources().in("status", ["uploaded", "processing"])),
+
+  const [users, verified, pending, published, calendar, pendingList] = await Promise.all([
     // Regular accounts only; administrators are not counted.
-    count(supabase.from("profiles").select("*", head).eq("role", "user")),
-    count(supabase.from("announcements").select("*", head).eq("status", "published")),
-    count(supabase.from("announcements").select("*", head).eq("status", "draft")),
-    count(supabase.from("departments").select("*", head)),
-    count(supabase.from("departments").select("*", head).eq("is_published", true)),
-    count(supabase.from("programs").select("*", head)),
-    count(supabase.from("campus_buildings").select("*", head).eq("is_active", true)),
-    count(supabase.from("campus_locations").select("*", head)),
-    supabase.from("system_settings").select("campus_map_path, campus_map_updated_at").maybeSingle().then((r) => r.data),
-    Promise.all([
-      supabase.from("announcements").select("id, title, status, created_at, updated_at").order("updated_at", { ascending: false }).limit(5),
-      supabase.from("documents").select("id, title, status, created_at, updated_at").neq("document_type", "campus_map").order("updated_at", { ascending: false }).limit(5),
-      supabase.from("guidelines").select("id, title, created_at, updated_at").eq("status", "published").order("updated_at", { ascending: false }).limit(5),
-      supabase.from("departments").select("id, name, is_published, created_at, updated_at").order("updated_at", { ascending: false }).limit(5),
-      supabase.from("campus_buildings").select("id, building_number, name, created_at, updated_at").order("updated_at", { ascending: false }).limit(5),
-    ]),
+    count(supabase.from("profiles").select("id", head).eq("role", "user")),
+    // Approved and not past their end date (the same rule that grants access).
+    count(supabase.from("student_verifications").select("user_id", head).eq("status", "verified").or(`expires_at.is.null,expires_at.gt."${now}"`)),
+    count(supabase.from("student_verifications").select("user_id", head).eq("status", "pending")),
+    count(supabase.from("guidelines").select("id", head).eq("status", "published")),
+    supabase.from("academic_years").select("label").eq("active", true).eq("published", true).maybeSingle(),
+    supabase.rpc("admin_list_users", { p_view: "requests", p_verification_status: "pending", p_limit: PENDING_PREVIEW }),
   ])
+  const pendingRows = pendingList.data ?? []
+  const avatars = await signAvatars(supabase, pendingRows.map((r) => r.avatar_url))
 
+  const verificationReady = verified.ok && pending.ok && !pendingList.error
   const firstName = profile.full_name?.trim().split(/\s+/)[0] || "Admin"
+  const date = (iso: string | null) => (iso ? formatDate(iso, timezone, { month: "short", day: "numeric", year: "numeric" }) : "")
 
-  const metrics: { label: string; value: number; note: string; href: string; icon: LucideIcon }[] = [
-    { label: "Published Knowledge", value: publishedSections, note: "Available to WupAgent", href: "/admin/knowledge", icon: Library },
-    { label: "Ready Sources", value: readySources, note: "Processed and available", href: "/admin/knowledge", icon: FileText },
-    { label: "Users", value: users, note: "Registered accounts", href: "/admin/users", icon: Users },
-    { label: "Published Announcements", value: publishedAnnouncements, note: "University-wide notices", href: "/admin/announcements?tab=published", icon: Megaphone },
+  const stats: { label: string; value: Count; note: string; href: string; icon: LucideIcon; highlight?: boolean }[] = [
+    { label: "Registered Users", value: users, note: "Regular user accounts", href: "/admin/users", icon: Users },
+    { label: "Verified Students", value: verified, note: "Currently verified enrollment", href: "/admin/users?tab=verified", icon: BadgeCheck },
+    {
+      label: "Pending Verifications",
+      value: pending,
+      note: "Waiting for review",
+      href: "/admin/users?tab=requests",
+      icon: Clock,
+      highlight: pending.ok && pending.value > 0,
+    },
+    { label: "Published Knowledge", value: published, note: "Sections available to WupAgent", href: "/admin/knowledge", icon: Library },
   ]
 
-  // ---------- System readiness (from real records) ----------
-  const hasMap = Boolean(settings?.campus_map_path)
-  const readiness: Readiness[] = [
-    {
-      label: "Knowledge Library",
-      status: publishedSections > 0 ? "ready" : "review",
-      detail: publishedSections > 0 ? `${plural(publishedSections, "published section")}` : "No published sections yet",
-      note: draftSections > 0 ? `${plural(draftSections, "draft")} to review` : undefined,
-      href: "/admin/knowledge",
-      icon: Library,
-    },
-    {
-      label: "Sources",
-      status: failedSources > 0 ? "failed" : pendingSources > 0 || readySources === 0 ? "review" : "ready",
-      detail: readySources > 0 ? `${readySources} ready` : "No processed sources yet",
-      note: [failedSources && `${failedSources} failed`, pendingSources && `${pendingSources} processing`].filter(Boolean).join(" · ") || undefined,
-      href: "/admin/knowledge",
-      icon: FileText,
-    },
-    {
-      label: "Departments",
-      status: publishedDepartments > 0 ? "ready" : "review",
-      detail: departments > 0 ? `${plural(departments, "department")} · ${plural(programs, "program")}` : "No departments yet",
-      note: departments > 0 && publishedDepartments === 0 ? "None published" : undefined,
-      href: "/admin/departments",
-      icon: Building2,
-    },
-    {
-      label: "Campus Map",
-      status: hasMap && buildings > 0 ? "ready" : "review",
-      detail: [hasMap ? "Map image" : "No map image", plural(buildings, "building"), plural(locations, "location")].join(" · "),
-      href: "/admin/campus-map",
-      icon: MapIcon,
-    },
-    {
-      label: "Announcements",
-      status: "ready",
-      detail: `${publishedAnnouncements} published`,
-      note: draftAnnouncements > 0 ? `${plural(draftAnnouncements, "draft")} waiting` : undefined,
-      href: draftAnnouncements > 0 ? "/admin/announcements?tab=draft" : "/admin/announcements",
-      icon: Megaphone,
-    },
+  // Only what can actually be checked from here.
+  const checks: Check[] = [
+    users.ok
+      ? { label: "Database", status: "ok", detail: "Connected" }
+      : { label: "Database", status: "down", detail: "Could not read accounts. Check the Supabase connection." },
+    !published.ok
+      ? { label: "Published knowledge", status: "down", detail: "Could not be read", href: "/admin/knowledge" }
+      : published.value > 0
+        ? { label: "Published knowledge", status: "ok", detail: `${published.value} published section${published.value === 1 ? "" : "s"}`, href: "/admin/knowledge" }
+        : { label: "Published knowledge", status: "attention", detail: "Nothing published yet", href: "/admin/knowledge" },
+    calendar.error
+      ? { label: "Academic calendar", status: "down", detail: "Could not be read", href: "/admin/academic-year" }
+      : calendar.data
+        ? { label: "Academic calendar", status: "ok", detail: `A.Y. ${calendar.data.label} published`, href: "/admin/academic-year" }
+        : { label: "Academic calendar", status: "attention", detail: "No active, published academic year", href: "/admin/academic-year" },
+    verificationReady
+      ? { label: "Student verification", status: "ok", detail: "Available", href: "/admin/users?tab=requests" }
+      : {
+          label: "Student verification",
+          status: "down",
+          detail: verified.ok || pending.ok ? "Partly set up: apply migration 20261204140000" : "Unavailable: apply migrations 20261204120000 and 20261204140000",
+        },
   ]
-  const allReady = readiness.every((r) => r.status === "ready" && !r.note)
+  const issues = checks.filter((c) => c.status !== "ok").length
 
-  // ---------- Recent updates (latest 5 across records) ----------
-  const [announcementRows, sourceRows, sectionRows, departmentRows, buildingRows] = recent
-  const updates: Update[] = [
-    ...(announcementRows.data ?? []).map((a) => ({
-      at: a.updated_at,
-      action: wasUpdated(a) ? "Announcement updated" : a.status === "published" ? "Announcement published" : "Announcement created",
-      title: a.title, href: `/admin/announcements/${a.id}`, status: { tone: a.status },
-    })),
-    ...(sourceRows.data ?? []).map((d) => ({
-      at: d.updated_at, action: wasUpdated(d) ? "Knowledge source updated" : "Knowledge source added",
-      title: d.title, href: `/admin/documents/${d.id}`, status: describeStatus(d.status),
-    })),
-    ...(sectionRows.data ?? []).map((g) => ({
-      at: g.updated_at, action: "Knowledge section published", title: g.title, href: `/admin/knowledge/${g.id}`,
-    })),
-    ...(departmentRows.data ?? []).map((d) => ({
-      at: d.updated_at, action: wasUpdated(d) ? "Department updated" : "Department created",
-      title: d.name, href: "/admin/departments", status: d.is_published ? undefined : { tone: "draft" },
-    })),
-    ...(buildingRows.data ?? []).map((b) => ({
-      at: b.updated_at, action: wasUpdated(b) ? "Campus location updated" : "Campus location added",
-      title: `Building ${b.building_number} — ${b.name}`, href: "/admin/campus-map",
-    })),
-    ...(settings?.campus_map_updated_at ? [{ at: settings.campus_map_updated_at, action: "Campus map updated", title: "Campus map image", href: "/admin/campus-map" }] : []),
+  const quickActions: { label: string; href: string; icon: LucideIcon }[] = [
+    { label: "Upload a document", href: "/admin/knowledge", icon: Library },
+    { label: "Manage users", href: "/admin/users", icon: UserCog },
+    { label: "Update academic calendar", href: "/admin/academic-year", icon: CalendarDays },
+    { label: "System settings", href: "/admin/settings", icon: Settings },
   ]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 5)
 
-  const sectionHeader = "border-b px-5 py-3.5"
+  const card = "overflow-hidden rounded-lg border bg-background"
+  const cardHeader = "flex items-center justify-between gap-3 border-b px-5 py-3.5"
 
   return (
     <div data-layout="dashboard" className="w-full min-w-0">
@@ -175,94 +129,147 @@ export default async function AdminDashboardPage() {
         <DashboardClock initialIso={now} timezone={timezone} />
       </header>
 
-      <section aria-label="System overview" className="mt-5">
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {metrics.map(({ label, value, note, href, icon: Icon }) => (
+      <section aria-label="Key figures" className="mt-5">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {stats.map(({ label, value, note, href, icon: Icon, highlight }) => (
             <li key={label} className="min-w-0">
-              <Link href={href} className="flex h-full flex-col rounded-lg border bg-background px-4 py-3.5 transition-colors outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring">
+              <Link
+                href={href}
+                className="flex h-full flex-col rounded-lg border bg-background px-4 py-3.5 transition-colors outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm text-muted-foreground">{label}</span>
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                  <span
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-md",
+                      highlight ? "bg-[var(--attention-surface,#fbf6e8)] text-[var(--attention,#8a5a00)]" : "bg-accent text-accent-foreground",
+                    )}
+                  >
                     <Icon className="size-3.5" aria-hidden="true" />
                   </span>
                 </span>
-                <span className="mt-1.5 text-2xl leading-none font-semibold tracking-tight tabular-nums">{value}</span>
-                <span className="mt-2 truncate text-xs text-muted-foreground">{note}</span>
+                {value.ok ? (
+                  <span className="mt-1.5 text-2xl leading-none font-semibold tracking-tight tabular-nums">{value.value}</span>
+                ) : (
+                  <span className="mt-1.5 text-base leading-6 font-medium text-muted-foreground">{value.reason === "unavailable" ? "Unavailable" : "Couldn't load"}</span>
+                )}
+                <span className="mt-2 truncate text-xs text-muted-foreground">
+                  {value.ok ? note : value.reason === "unavailable" ? "Needs the latest database update" : "Refresh to try again"}
+                </span>
               </Link>
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-labelledby="readiness-heading" className="mt-5 overflow-hidden rounded-lg border bg-background">
-        <div className={sectionHeader}>
-          <h2 id="readiness-heading" className="font-semibold">System readiness</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Key content and configuration WupAgent depends on.</p>
-        </div>
-        {allReady && (
-          <p className="flex items-center gap-2 border-b bg-[var(--success-surface)] px-5 py-2.5 text-sm font-medium text-[var(--success)]">
-            <CircleCheck className="size-4" aria-hidden="true" />
-            WupAgent is ready.
-          </p>
-        )}
-        <ul className="divide-y">
-          {readiness.map(({ label, status, detail, note, href, icon: Icon }) => (
-            <li key={label}>
-              <Link href={href} className="flex items-center gap-3 px-5 py-3 transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{label}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {detail}
-                    {note && <span className={status === "failed" ? "text-destructive" : "text-[var(--attention)]"}> · {note}</span>}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1 text-xs font-medium",
-                    status === "ready" ? "text-[var(--success)]" : status === "failed" ? "text-destructive" : "text-[var(--attention)]"
-                  )}
-                >
-                  {status === "ready" ? <CircleCheck className="size-3.5" aria-hidden="true" /> : status === "failed" ? <TriangleAlert className="size-3.5" aria-hidden="true" /> : <CircleAlert className="size-3.5" aria-hidden="true" />}
-                  {status === "ready" ? "Ready" : status === "failed" ? "Failed" : "Review"}
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-labelledby="pending-heading" className={card}>
+          <div className={cardHeader}>
+            <div className="min-w-0">
+              <h2 id="pending-heading" className="font-semibold">Pending verification requests</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">Most recent requests waiting for review.</p>
+            </div>
+            {verificationReady && (
+              <Link href="/admin/users?tab=requests" className="shrink-0 rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                View all requests
               </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+            )}
+          </div>
+          {!verificationReady ? (
+            <p className="px-5 py-6 text-sm text-muted-foreground">Student verification is unavailable until the latest database update is applied.</p>
+          ) : pendingRows.length === 0 ? (
+            <div className="flex flex-col items-center px-5 py-10 text-center">
+              <CircleCheck className="size-6 text-[var(--success)]" aria-hidden="true" />
+              <p className="mt-2 text-sm font-medium">No pending requests</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">New student verification requests will appear here.</p>
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {pendingRows.map((r) => {
+                const name = r.full_name?.trim() || r.email || "No name"
+                return (
+                  <li key={r.id} className="flex items-center gap-3 px-5 py-3">
+                    <UserAvatar name={name} src={r.avatar_url ? avatars.get(r.avatar_url) : null} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {r.department_name ?? "No department"} · Submitted {date(r.submitted_at)}
+                      </span>
+                    </span>
+                    <Link
+                      href={`/admin/users?tab=requests&q=${encodeURIComponent(r.email ?? name)}`}
+                      className="shrink-0 rounded-md border px-2.5 py-1 text-sm font-medium text-primary transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Review<span className="sr-only"> {name}</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
 
-      <section aria-labelledby="updates-heading" className="mt-5 overflow-hidden rounded-lg border bg-background">
-        <div className={sectionHeader}>
-          <h2 id="updates-heading" className="font-semibold">Recent updates</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Latest changes across WupAgent.</p>
+        <div className="flex flex-col gap-5">
+          <section aria-labelledby="actions-heading" className={card}>
+            <div className={cardHeader}>
+              <h2 id="actions-heading" className="font-semibold">Quick actions</h2>
+            </div>
+            <ul className="divide-y">
+              {quickActions.map(({ label, href, icon: Icon }) => (
+                <li key={label}>
+                  <Link href={href} className="flex items-center gap-3 px-5 py-2.5 text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                    <Icon className="size-4 shrink-0 text-[#006838]" aria-hidden="true" />
+                    <span className="flex-1">{label}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-labelledby="status-heading" className={card}>
+            <div className={cardHeader}>
+              <h2 id="status-heading" className="font-semibold">System status</h2>
+              <span className={cn("text-xs font-medium", issues === 0 ? "text-[var(--success)]" : "text-[var(--attention)]")}>
+                {issues === 0 ? "All checks passed" : `${issues} need${issues === 1 ? "s" : ""} attention`}
+              </span>
+            </div>
+            <ul className="divide-y">
+              {checks.map((c) => {
+                const content = (
+                  <>
+                    {c.status === "ok" ? (
+                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-[var(--success)]" aria-hidden="true" />
+                    ) : c.status === "attention" ? (
+                      <CircleAlert className="mt-0.5 size-4 shrink-0 text-[var(--attention)]" aria-hidden="true" />
+                    ) : (
+                      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        {c.label}
+                        <span className="sr-only">: {c.status === "ok" ? "operational" : c.status === "attention" ? "needs attention" : "unavailable"}</span>
+                      </span>
+                      <span className={cn("block text-xs", c.status === "down" ? "text-destructive" : "text-muted-foreground")}>{c.detail}</span>
+                    </span>
+                  </>
+                )
+                return (
+                  <li key={c.label}>
+                    {c.href ? (
+                      <Link href={c.href} className="flex items-start gap-3 px-5 py-2.5 transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                        {content}
+                      </Link>
+                    ) : (
+                      <div className="flex items-start gap-3 px-5 py-2.5">{content}</div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
         </div>
-        {updates.length > 0 ? (
-          <ul className="divide-y">
-            {updates.map((u) => (
-              // [ flexible: action + title ] [ fixed: status ] [ fixed, right-aligned: date/time ].
-              // Below sm the status and date wrap under the title.
-              <li key={`${u.action}-${u.href}-${u.at}`} className="flex flex-col gap-1.5 px-5 py-3 sm:flex-row sm:items-center sm:gap-4">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs text-muted-foreground">{u.action}</span>
-                  <Link href={u.href} className="block truncate text-sm font-medium hover:text-primary hover:underline">{u.title}</Link>
-                </span>
-                <span className="flex shrink-0 items-center justify-between gap-3 sm:justify-end sm:gap-4">
-                  <span className="sm:flex sm:w-24 sm:justify-start">
-                    {u.status && <StatusBadge status={u.status.tone} label={u.status.label} />}
-                  </span>
-                  <time dateTime={u.at} className="text-xs text-muted-foreground tabular-nums sm:w-40 sm:text-right">
-                    {formatDate(u.at, timezone, { month: "short", day: "numeric", year: "numeric" })} · {formatTime(u.at, timezone)}
-                  </time>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-5 py-6 text-sm text-muted-foreground">No updates yet.</p>
-        )}
-      </section>
+      </div>
     </div>
   )
 }
