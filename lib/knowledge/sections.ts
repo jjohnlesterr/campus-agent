@@ -24,6 +24,10 @@ export type SourceSection = {
   tableReview: boolean
   /** Analysis found a numbered procedure that looks malformed or cut off: check it against the source. */
   procedureReview: boolean
+  /** Numbered Q&A source: a question gap, repeat or missing text was found around this section. */
+  structureReview: boolean
+  /** Source reference an admin added ("Student Handbook 2026, Section 5.3"); "" when none. */
+  note: string
   updatedAt: string
   createdAt: string
 }
@@ -66,6 +70,8 @@ export function toSourceSections(records: SectionRecord[]): SourceSection[] {
         requirements: s.requirements,
         tableReview: reference?.tableReview === true,
         procedureReview: reference?.procedureReview === true,
+        structureReview: reference?.structureReview === true,
+        note: reference?.note ?? "",
         updatedAt: s.updated_at,
         createdAt: s.created_at,
       }

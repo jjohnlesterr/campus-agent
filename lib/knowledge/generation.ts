@@ -2,6 +2,7 @@ import "server-only"
 import { createHash } from "node:crypto"
 import type { createClient } from "@/lib/supabase/server"
 import { isAnalyzable } from "@/lib/sources"
+import { type QaStructure, topicsFromQa } from "@/lib/knowledge/qa"
 import type { ProposedTable } from "@/lib/knowledge/tables"
 import { type GuideTopic, type OutlineEntry, type SourceLine, groupSourceSections, readGuideReference, supportsOffice, topicKey, topicReference, topicsFromOutline } from "@/lib/knowledge/topics"
 
@@ -13,6 +14,10 @@ export type GenerationResult =
       refreshed: number
       /** True when sections follow the AI outline of the source; false for heading-based grouping. */
       outlined: boolean
+      /** Numbered Q&A source read deterministically: questions found, sections produced, and problems found. */
+      structure: { questions: number; sections: number; issues: string[] } | null
+      /** Sections whose question structure needs checking (a gap, a repeat, missing text). */
+      structureReviews: number
       /** Sections with a table kept as source text because it could not be rebuilt faithfully. */
       tableReviews: number
       /** Sections with a numbered procedure that looks malformed or cut off, kept as source text for review. */
@@ -28,6 +33,8 @@ export type GenerationResult =
 
 /** The source text and AI outline from Analyze with AI; without it, chunks are grouped by heading. */
 export type SourceOutline = { lines: SourceLine[]; entries: OutlineEntry[]; tables: ProposedTable[] }
+/** A numbered question-and-answer source, read deterministically (lib/knowledge/qa.ts): one section per question. */
+export type StructuredSource = { qa: QaStructure }
 
 /** Fingerprint of a generated section's title and text; any admin edit changes or drops it. */
 export function generatedHash(title: string, content: string) {
@@ -40,7 +47,7 @@ function isUnedited(section: { title: string; content: string | null; source_ref
   return !!hash && hash === generatedHash(section.title, section.content ?? "")
 }
 
-export async function createDraftGuides(db: Client, documentId: string, outline: SourceOutline | null = null): Promise<GenerationResult> {
+export async function createDraftGuides(db: Client, documentId: string, outline: SourceOutline | StructuredSource | null = null): Promise<GenerationResult> {
   const { data: source, error: sourceError } = await db.from("documents").select("id, status, mime_type, visibility").eq("id", documentId).single()
   if (sourceError || !source) return { ok: false, error: "The source could not be loaded." }
   if (source.status !== "ready" || !isAnalyzable(source.mime_type)) return { ok: false, error: "Choose a Ready PDF or text source with extracted text." }
@@ -51,9 +58,12 @@ export async function createDraftGuides(db: Client, documentId: string, outline:
     db.from("offices").select("id, name, short_name"),
   ])
   if (sectionError || existingError || officeError) return { ok: false, error: "The extracted sections or existing guides could not be loaded. No guides were changed." }
-  // The source's own structure (AI outline) first; heading-based grouping as the fallback.
-  const outlined = outline ? topicsFromOutline(outline.lines, outline.entries, sections ?? [], outline.tables) : []
-  const topics = outlined.length ? outlined : groupSourceSections(sections ?? [])
+  // A numbered Q&A source: one section per question, read from the text itself. Otherwise
+  // the source's own structure (AI outline) first; heading-based grouping as the fallback.
+  const qa = outline && "qa" in outline ? outline.qa : null
+  const structured = qa ? topicsFromQa(qa, sections ?? []) : []
+  const outlined = outline && !("qa" in outline) ? topicsFromOutline(outline.lines, outline.entries, sections ?? [], outline.tables) : []
+  const topics = structured.length ? structured : outlined.length ? outlined : groupSourceSections(sections ?? [])
   if (!topics.length) return { ok: false, error: "No titled sections were found. This source needs clearly labelled topics before guides can be generated." }
   // Position of each topic in the PDF (1 = first heading), in the document's own sequence.
   const order = new Map(topics.map((topic, index) => [topic.key, index + 1]))
@@ -144,7 +154,8 @@ export async function createDraftGuides(db: Client, documentId: string, outline:
   }
   const placed = await placeNewSections(db, documentId, existing ?? [], createdSections.filter(c => !(existing ?? []).some(e => e.id === c.id)), order)
   if (!placed.ok) return { ok: false, created, error: placed.error }
-  return { ok: true, created, refreshed, outlined: outlined.length > 0, tableReviews: topics.filter(t => t.tableReview).length, procedureReviews: topics.filter(t => t.procedureReview).length, skipped: topics.length - created - refreshed, topics, createdSections, archivedStale, staleEdited, stalePublished }
+  const structure = qa ? { questions: qa.entries.length, sections: topics.length, issues: qa.issues } : null
+  return { ok: true, created, refreshed, outlined: outlined.length > 0, structure, structureReviews: topics.filter(t => t.structureReview).length, tableReviews: topics.filter(t => t.tableReview).length, procedureReviews: topics.filter(t => t.procedureReview).length, skipped: topics.length - created - refreshed, topics, createdSections, archivedStale, staleEdited, stalePublished }
 }
 
 /** Stable slug of an AI-extracted section: one per source topic. */

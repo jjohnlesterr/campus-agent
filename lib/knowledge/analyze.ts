@@ -6,20 +6,24 @@ import { z } from "zod"
 import { CLAUDE_MODEL, getAnthropic } from "@/lib/ai/anthropic"
 import { createDraftGuides } from "@/lib/knowledge/generation"
 import { outlineSource } from "@/lib/knowledge/outline"
+import { parseQaDocument } from "@/lib/knowledge/qa"
 import { type GuideTopic, sourceLines, supportsOffice } from "@/lib/knowledge/topics"
 import { ingestDocument } from "@/lib/rag/ingest"
-import { PDF, isAnalyzable } from "@/lib/sources"
+import { PDF, isAnalyzable, isManualEntry } from "@/lib/sources"
 import type { createClient } from "@/lib/supabase/server"
 
 type Client = Awaited<ReturnType<typeof createClient>>
 
 export type AnalysisResult =
-  | { ok: true; pages: number; created: number; refreshed: number; skipped: number; outlined: boolean; tableReviews: number; procedureReviews: number; overview: boolean; archivedStale: number; staleEdited: number; stalePublished: number }
+  | { ok: true; pages: number; created: number; refreshed: number; skipped: number; outlined: boolean; structure: { questions: number; sections: number; issues: string[] } | null; structureReviews: number; tableReviews: number; procedureReviews: number; overview: boolean; archivedStale: number; staleEdited: number; stalePublished: number }
   | { ok: false; error: string }
 
 // Analyze with AI:
 // 1. Extract the PDF text page by page (existing ingestion pipeline).
-// 2. Claude outlines the source: where each section starts, following the document's
+// 2. A numbered question-and-answer source ("1. Where is…?" + its answer) is read
+//    deterministically: one section per question with its complete answer, checked for
+//    missing, repeated or merged questions (lib/knowledge/qa.ts). No Claude call decides
+//    its boundaries. Any other source: Claude outlines it: where each section starts, following the document's
 //    own headings and hierarchy (lib/knowledge/outline.ts). Section text is sliced
 //    verbatim from the source; without an outline, chunks are grouped by heading.
 // 3. Save NEW topics as Draft sections with verbatim content and page references, and
@@ -54,8 +58,9 @@ const AnalysisSchema = z.object({
 const escape = (value: string) => value.replace(/[<>"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", '"': "'" })[c] ?? c)
 
 export async function analyzeSource(db: Client, documentId: string): Promise<AnalysisResult> {
-  const { data: source, error } = await db.from("documents").select("id, title, status, mime_type").eq("id", documentId).single()
+  const { data: source, error } = await db.from("documents").select("id, title, status, mime_type, file_name").eq("id", documentId).single()
   if (error || !source) return { ok: false, error: "The source could not be loaded." }
+  if (isManualEntry(source)) return { ok: false, error: "This information is written section by section and has no source text to analyze." }
   if (!isAnalyzable(source.mime_type)) return { ok: false, error: "Only PDF and text sources can be analyzed." }
   if (source.status === "archived") return { ok: false, error: "Restore this source before analyzing it." }
   if (source.status === "processing") return { ok: false, error: "This source is already being analyzed." }
@@ -63,15 +68,18 @@ export async function analyzeSource(db: Client, documentId: string): Promise<Ana
   const extracted = await ingestDocument(documentId)
   if (!extracted.ok) return { ok: false, error: extracted.error }
 
-  const lines = sourceLines(extracted.texts, source.mime_type === PDF, extracted.layout)
-  const outline = await outlineSource(source.title, lines)
-  const generated = await createDraftGuides(db, documentId, outline ? { lines, ...outline } : null)
+  const pdf = source.mime_type === PDF
+  const lines = sourceLines(extracted.texts, pdf, extracted.layout)
+  // Text sources keep their blank lines (paragraph breaks) for the Q&A reader.
+  const qa = parseQaDocument(pdf ? lines : extracted.texts.flatMap((text) => text.split("\n").map((line) => ({ page: null, text: line }))))
+  const outline = qa ? null : await outlineSource(source.title, lines)
+  const generated = await createDraftGuides(db, documentId, qa ? { qa } : outline ? { lines, ...outline } : null)
   if (!generated.ok) return { ok: false, error: generated.error }
 
   const overview = await addOverview(db, source.title, documentId, generated.topics, generated.createdSections)
   return {
     ok: true, pages: extracted.pages, created: generated.created, refreshed: generated.refreshed, skipped: generated.skipped,
-    outlined: generated.outlined, tableReviews: generated.tableReviews, procedureReviews: generated.procedureReviews, overview, archivedStale: generated.archivedStale, staleEdited: generated.staleEdited, stalePublished: generated.stalePublished,
+    outlined: generated.outlined, structure: generated.structure, structureReviews: generated.structureReviews, tableReviews: generated.tableReviews, procedureReviews: generated.procedureReviews, overview, archivedStale: generated.archivedStale, staleEdited: generated.staleEdited, stalePublished: generated.stalePublished,
   }
 }
 
