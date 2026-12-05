@@ -3,12 +3,16 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-import type { StructuredAnswer } from "@/lib/ai/answer-types"
+import { type StructuredAnswer, answerToMarkdown } from "@/lib/ai/answer-types"
 import { answerQuestion } from "@/lib/ai/campus-agent"
 import type { AskResult } from "@/lib/ai/chat-types"
+import { HISTORY_LIMIT } from "@/lib/ai/follow-up"
+import { detectLanguage } from "@/lib/ai/language"
+import { isStudentTopic, verificationGuidance } from "@/lib/ai/restricted-guidance"
 import { requireProfile } from "@/lib/auth"
 import { toChatMessage } from "@/lib/chat"
 import { createClient } from "@/lib/supabase/server"
+import { getMyVerification } from "@/lib/verification"
 import { isMissingSchema } from "@/lib/verification-format"
 
 const askSchema = z.object({
@@ -43,6 +47,20 @@ export async function askCampusAgent(conversationId: string | null, question: st
     if (!data) id = null
   }
   const isNew = !id
+  // Context for follow-ups: this conversation's most recent earlier QUESTIONS only (RLS: the
+  // owner's own). Earlier answers are never reused — the answer below searches fresh under the
+  // student's current access, so revoked access cannot leak through history.
+  let history: string[] = []
+  if (id) {
+    const { data: earlier } = await supabase
+      .from("messages")
+      .select("content")
+      .eq("conversation_id", id)
+      .eq("role", "user")
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_LIMIT)
+    history = (earlier ?? []).map((m) => m.content).reverse()
+  }
   if (!id) {
     const { data, error } = await supabase
       .from("conversations")
@@ -60,7 +78,7 @@ export async function askCampusAgent(conversationId: string | null, question: st
     .single()
   if (userError || !userRow) return { ok: false, error: "Your question could not be saved. Please try again." }
 
-  const result = await answerQuestion(q)
+  const result = await answerQuestion(q, { history })
   const answer: StructuredAnswer = {
     status: result.status,
     summary: result.summary,
@@ -72,10 +90,21 @@ export async function askCampusAgent(conversationId: string | null, question: st
     ...(result.location && { location: result.location }),
     ...(result.link && { link: result.link }),
   }
+  // Enrolled-student topics are hidden from unverified accounts by RLS. With no answer from
+  // what they can see, they get verification guidance — the same reply whether or not
+  // restricted information exists. Verification is read fresh on every question.
+  if (result.status === "not_found" && !result.handledLocally && !result.location && profile.role !== "admin" && isStudentTopic(result.query ?? q)) {
+    if ((await getMyVerification(supabase, profile.id)).state !== "verified") {
+      const guidance = verificationGuidance(detectLanguage(q), true)
+      answer.summary = guidance.summary
+      answer.link = guidance.link
+    }
+  }
+  const content = answer.summary === result.summary ? result.text : answerToMarkdown(answer)
 
   const { data: assistantRow, error: assistantError } = await supabase
     .from("messages")
-    .insert({ conversation_id: id, role: "assistant", content: result.text, response_metadata: answer })
+    .insert({ conversation_id: id, role: "assistant", content, response_metadata: answer })
     .select("id, role, content, response_metadata, created_at")
     .single()
   if (assistantError || !assistantRow) return { ok: false, error: "The answer could not be saved. Please try again." }

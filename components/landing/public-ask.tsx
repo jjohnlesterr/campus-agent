@@ -44,10 +44,12 @@ export function PublicAsk({ suggestions = SUGGESTIONS, initialRemaining }: { sug
     if (busy || limitReached) return false
     const id = Date.now()
     const update = (patch: Partial<Turn>) => setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+    // Earlier answered questions on this page, oldest first, for follow-ups ("E sa Nursing?").
+    const history = turns.filter((t) => t.answer).slice(0, 3).map((t) => t.question).reverse()
     setBusy(true)
     setTurns((all) => [{ id, question, answer: null, error: null }, ...all])
     try {
-      const result = await askPublic(question)
+      const result = await askPublic(question, history)
       setRemaining(result.remaining)
       if (result.ok) {
         update({ answer: result.answer })
