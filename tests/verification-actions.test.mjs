@@ -91,6 +91,12 @@ function chatActions(db) {
     '@/lib/chat': { toChatMessage: (row) => row },
     '@/lib/supabase/server': { createClient: async () => db },
     '@/lib/verification-format': format,
+    // Used only by askCampusAgent (not exercised here).
+    '@/lib/ai/answer-types': {},
+    '@/lib/ai/follow-up': { HISTORY_LIMIT: 3 },
+    '@/lib/ai/language': {},
+    '@/lib/ai/restricted-guidance': {},
+    '@/lib/verification': {},
   })
 }
 

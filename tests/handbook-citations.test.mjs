@@ -33,6 +33,7 @@ const { handbookAnswer, NO_SOURCE_MESSAGE } = load('lib/ai/campus-agent.ts', {
   '@/lib/announcement-scopes': stub,
   '@/lib/ai/public-scope': stub,
   '@/lib/ai/query-expansion': stub,
+  '@/lib/ai/follow-up': stub,
   '@/lib/campus/announcement-match': stub,
   '@/lib/campus/announcements': stub,
   '@/lib/campus/location-match': stub,

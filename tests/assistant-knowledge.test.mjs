@@ -45,6 +45,7 @@ function setup({ passages = [], calendarPassages = [], updates = [], reply = nul
     '@/lib/announcement-scopes': load('lib/announcement-scopes.ts'),
     '@/lib/ai/public-scope': load('lib/ai/public-scope.ts', withLocation),
     '@/lib/ai/query-expansion': load('lib/ai/query-expansion.ts', withLocation),
+    '@/lib/ai/follow-up': load('lib/ai/follow-up.ts', withLocation),
     '@/lib/campus/announcement-match': load('lib/campus/announcement-match.ts', withLocation),
     '@/lib/campus/announcements': { announcementPassages: async () => [], answerAnnouncementQuestion: async () => null },
     '@/lib/campus/location-match': locationMatch,

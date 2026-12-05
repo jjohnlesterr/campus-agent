@@ -48,6 +48,11 @@ function setup({ answers = [], profile = null } = {}) {
     },
     '@/lib/auth': { getCurrentProfile: async () => profile },
     '@/lib/guest-quota': quota,
+    '@/lib/ai/follow-up': { HISTORY_LIMIT: 3 },
+    '@/lib/ai/language': { detectLanguage: () => 'en' },
+    '@/lib/ai/restricted-guidance': { isStudentTopic: () => false, verificationGuidance: () => ({ summary: '', link: { label: '', href: '/signup' } }) },
+    '@/lib/supabase/server': { createClient: async () => ({}) },
+    '@/lib/verification': { getMyVerification: async () => ({ state: 'none' }) },
   })
   return { askPublic, quota, jar, aiCalls: () => aiCalls }
 }

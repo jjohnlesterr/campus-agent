@@ -11,7 +11,14 @@ const nodeRequire = createRequire(import.meta.url)
 const code = ts.transpileModule(fs.readFileSync(new URL('../components/assistant/answer-view.tsx', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText
+function loadTs(relative) {
+  const out = ts.transpileModule(fs.readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const m = { exports: {} }
+  vm.runInThisContext(`(function(require,module,exports){${out}\n})`)(nodeRequire, m, m.exports)
+  return m.exports
+}
 const mocks = {
+  '@/lib/ai/answer-types': loadTs('lib/ai/answer-types.ts'),
   'next/link': { default: ({ children }) => React.createElement('a', null, children) },
   '@/components/assistant/simple-markdown': { SimpleMarkdown: ({ text }) => React.createElement('span', null, text) },
   '@/components/ui/button': { buttonVariants: () => '' },
