@@ -15,6 +15,15 @@ export const getDepartmentCodes = cache(async (client?: DbClient): Promise<strin
   return (data ?? []).map((d) => d.code)
 })
 
+export type OfficialName = { code: string; name: string }
+
+/** Published colleges' official names, so answers never invent what "CECT" stands for. */
+export const getOfficialNames = cache(async (client?: DbClient): Promise<OfficialName[]> => {
+  const supabase = client ?? (await createClient())
+  const { data } = await supabase.from("departments").select("code, name").eq("is_published", true)
+  return (data ?? []).filter((d) => d.code && d.name)
+})
+
 /**
  * "Bachelor of Science in Information Technology (BSIT)". Acronym codes are added; descriptive
  * codes ("BS Psychology") would only repeat the name, and abbreviation-only programs show as-is.

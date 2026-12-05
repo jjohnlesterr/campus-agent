@@ -25,6 +25,11 @@ const MEANING = /\b(?:mean|means|meaning|stand for|stands for|symbol|ibig sabihi
 const EXISTS_EN = /\b(?:is there|are there|is there an?|do you have|does the campus have|any)\b/
 const EXISTS_FIL = /\b(?:may|meron|mayroon|meron bang|may ba)\b/
 const WHERE = /\b(?:where|nasaan|nasan|asan|saan)\b/
+// Words that make a shared term mean something other than a map symbol: an "entrance exam"
+// is an admission topic, not a gate; a "security deposit" is not a guard house. Such
+// questions go to the Knowledge Library instead.
+const NOT_A_PLACE =
+  /\b(?:exam\w*|test|tests|testing|admissions?|requir\w*|fees?|tuition|bayad|polic\w*|procedures?|process|proseso|interviews?|deposit|clearance|forms?|scholar\w*|enrol\w*|grades?|apply|application|deadlines?|schedules?|kailan|when|officers?|personnel)\b/
 
 export type LegendQuestion = { entry: LegendEntry; language: Language; kind: "meaning" | "available" }
 
@@ -46,7 +51,7 @@ function termsFor(entry: LegendEntry, meaning: boolean) {
 export function detectLegendQuestion(question: string, legend: LegendEntry[]): LegendQuestion | null {
   const text = normalize(question)
   const words = text.split(" ")
-  if (words.length > 10) return null
+  if (words.length > 10 || NOT_A_PLACE.test(text)) return null
   const meaning = MEANING.test(text)
   const filipino = EXISTS_FIL.test(text) || /\b(?:ba|po|ang|ng)\b/.test(text)
   const asks = meaning || EXISTS_EN.test(text) || EXISTS_FIL.test(text) || WHERE.test(text)

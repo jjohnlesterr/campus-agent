@@ -79,6 +79,7 @@ const RULES: Rule[] = [
   { match: word("klase", "class", "classes", "pasok"), add: "class classes" },
   { match: word("absent", "liban", "lumiban", "absences", "attendance"), add: "absences attendance tardiness" },
   { match: word("exam", "exams", "pagsusulit", "midterm", "midterms", "finals", "prelim", "prelims"), add: "examination exam" },
+  { match: word("entrance", "admission", "admissions", "freshmen", "freshman", "incoming"), add: "admission entrance" },
   { match: word("subject", "subjects", "asignatura", "units", "unit"), add: "subject course units" },
   { match: word("kurso", "course", "program"), add: "course program" },
   // Scholarships and support
@@ -118,10 +119,27 @@ function forms(token: string) {
   return [...out]
 }
 
+// Asking for a procedure ("How do I enroll?", "Paano mag-enroll?", "proseso ng enrollment").
+// Short sections that only mention the topic otherwise outrank the complete numbered
+// procedure, so procedural wording in any language adds the words procedures use.
+const PROCEDURAL =
+  /\bhow (?:do|can|should|to|will)\b|\b(?:paano|pano|papaano|paanong|proseso|process|procedure|procedures|steps?|hakbang|paraan|step by step)\b/
+
+// The university's own name is in almost every source, so it ranks nothing; any spelling
+// of it ("Wesleyan University–Philippines", "WU P", "Weslyan") is left out of the search.
+const UNIVERSITY_WORDS = new Set(["wup", "wu", "p", "wesleyan", "weslyan", "wesleyen", "wesleyian", "university", "philippines"])
+const QUESTION_WORDS = new Set(["what", "whats", "where", "which", "when", "who", "about", "tell", "the", "ano", "anong", "sino", "saan", "nasaan", "ang", "mga", "yung", "ba", "po"])
+
 /** The question plus English handbook terms for any Tagalog/Taglish or shorthand words in it. */
 export function expandQuery(question: string) {
-  const tokens = normalize(question).split(" ").filter(Boolean).flatMap(forms)
+  const text = normalize(question)
+  const tokens = text.split(" ").filter(Boolean).flatMap(forms)
   const extra = new Set<string>()
   for (const rule of RULES) if (tokens.some(rule.match)) for (const w of rule.add.split(" ")) extra.add(w)
-  return extra.size ? `${question} ${[...extra].join(" ")}` : question
+  if (PROCEDURAL.test(text)) for (const w of ["process", "procedure", "steps"]) extra.add(w)
+  const named = /\b(?:wup|wu p|wesleyan|weslyan|wesleyen|wesleyian)\b/.test(text)
+  const kept = named ? question.split(/\s+/).filter((w) => !normalize(w).split(" ").every((part) => UNIVERSITY_WORDS.has(part))).join(" ") : question
+  // Nothing left but the name ("What is Wesleyan University?"): keep it.
+  const base = named && normalize(kept).split(" ").some((w) => w.length > 2 && !QUESTION_WORDS.has(w)) ? kept : question
+  return extra.size ? `${base} ${[...extra].join(" ")}` : base
 }

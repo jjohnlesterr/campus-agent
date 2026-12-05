@@ -6,7 +6,9 @@ import { normalize } from "@/lib/campus/location-match"
 const SUBJECT = new Set(["program", "programs", "course", "courses", "kurso", "degree", "degrees", "college", "colleges", "kolehiyo"])
 const ASKING = new Set(["offer", "offers", "offered", "offering", "available", "meron", "mayroon", "may", "list", "what", "which", "ano", "anong", "anu", "anung", "lahat", "all"])
 // Wording that makes it a procedure question for the handbook instead ("requirements for BSIT", "shift course").
-const PROCEDURE = /\b(?:requir\w*|shift\w*|magshift|transfer\w*|lipat|enrol\w*|fee|fees|tuition|magkano|how|paano|pano|where|saan|nasaan)\b/
+// Other topics asked across programs ("student organizations in all programs", "scholarships
+// per college", "entrance exam for nursing") are Knowledge Library questions too.
+const PROCEDURE = /\b(?:requir\w*|shift\w*|magshift|transfer\w*|lipat|enrol\w*|fee|fees|tuition|magkano|how|paano|pano|where|saan|nasaan|organi[sz]\w*|orgs?|clubs?|scholar\w*|iskolar|exam\w*|admission\w*|events?|activit\w*|uniform\w*|dress)\b/
 
 export type ProgramsQuestion = { department: string | null }
 
