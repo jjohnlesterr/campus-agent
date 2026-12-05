@@ -25,7 +25,7 @@ export const LOCAL_RESPONSES = {
 // Whole words only — short terms that would otherwise match inside other words ("inc" in "since").
 const CAMPUS_WORDS = new Set([
   "inc", "tor", "id", "gpa", "units", "unit", "fee", "fees", "dean", "map", "sem", "loa", "ojt", "nstp", "rotc", "pe",
-  "lab", "prof", "sched", "portal", "lms", "osa", "gym", "wup", "wesleyan", "honor", "honors", "form", "forms", "rules",
+  "lab", "prof", "sched", "portal", "lms", "osa", "gym", "wup", "wesleyan", "weslyan", "wesleyen", "honor", "honors", "form", "forms", "rules",
   "rule", "marka", "bayad", "klase", "kurso", "guro", "opisina",
   // Colleges
   "cas", "cams", "cba", "ccje", "cect", "chtm", "coed", "con",
