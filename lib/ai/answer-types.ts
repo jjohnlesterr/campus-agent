@@ -38,10 +38,23 @@ export type StructuredAnswer = {
   link?: { label: string; href: string }
 }
 
+// A step's own leading number ("1. Visit…", "**2)** Pay…", "Step 3: …", "Hakbang 4 -"). Steps are
+// numbered by the list, so this prefix would show twice. Decimals ("1.5 units") and amounts are
+// kept: the number must be followed by its punctuation and then a space.
+const STEP_NUMBER = /^\s*(?:\*\*|__)?\s*(?:(?:step|hakbang|ika)\s*-?\s*)?\d{1,2}\s*[.):\-–]?(?:\*\*|__)?\s*[.):\-–]?\s+(?=\S)/i
+
+/** The step text without a leading step number. */
+export function stripStepNumber(step: string) {
+  const match = step.match(STEP_NUMBER)
+  // A bare number needs punctuation ("1. Visit") or a "Step" label ("Step 1 Visit"); "3 copies of…" stays.
+  if (!match || !/[.):\-–]|step|hakbang|ika/i.test(match[0])) return step.trim()
+  return step.slice(match[0].length).trim()
+}
+
 /** Plain Markdown version of an answer (stored as messages.content). */
 export function answerToMarkdown(a: StructuredAnswer) {
   const parts = [a.summary]
-  if (a.steps.length) parts.push(a.steps.map((s, i) => `${i + 1}. ${s}`).join("\n"))
+  if (a.steps.length) parts.push(a.steps.map((s, i) => `${i + 1}. ${stripStepNumber(s)}`).join("\n"))
   if (a.requirements.length) parts.push(`**Requirements**\n${a.requirements.map((r) => `- ${r}`).join("\n")}`)
   if (a.details) {
     parts.push(a.steps.length || a.requirements.length ? `**Good to know**\n${a.details}` : a.details)

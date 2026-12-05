@@ -3,7 +3,7 @@ import Link from "next/link"
 
 import { SimpleMarkdown } from "@/components/assistant/simple-markdown"
 import { buttonVariants } from "@/components/ui/button"
-import type { AnswerSource, LocationInfo, StructuredAnswer } from "@/lib/ai/answer-types"
+import { type AnswerSource, type LocationInfo, type StructuredAnswer, stripStepNumber } from "@/lib/ai/answer-types"
 import { safeSourceUrl } from "@/lib/announcements"
 
 /** Opens the student Campus Map, scrolled to the building when there is just one. */
@@ -21,7 +21,8 @@ function CampusMapLink({ location }: { location?: LocationInfo }) {
 
 /** In-app follow-up page for structured answers ("View all announcements"). */
 function AnswerLink({ link }: { link?: StructuredAnswer["link"] }) {
-  if (!link || !link.href.startsWith("/app/")) return null
+  // In-app pages, or Sign up for guests (student-verification guidance).
+  if (!link || !(link.href.startsWith("/app/") || link.href === "/signup")) return null
   return (
     <Link href={link.href} className={buttonVariants({ variant: "outline", className: "self-start" })}>
       {link.label}
@@ -105,7 +106,7 @@ export function AnswerView({ answer }: { answer: StructuredAnswer; variant?: "st
                 </span>
                 <span className="pt-0.5">
                   <span className="sr-only">Step {i + 1}: </span>
-                  <SimpleMarkdown text={step} />
+                  <SimpleMarkdown text={stripStepNumber(step)} />
                 </span>
               </li>
             ))}
