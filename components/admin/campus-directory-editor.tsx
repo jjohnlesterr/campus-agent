@@ -282,8 +282,8 @@ function BuildingRow({ building, open, hits, disabled, onToggle, onEdit, onArchi
 function BuildingSummary({ building }: { building: DirectoryBuilding }) {
   return (
     <>
-      <span className="flex h-9 w-12 shrink-0 flex-col items-center justify-center rounded-md border bg-background leading-none" aria-hidden="true">
-        <span className="text-[0.6rem] font-medium tracking-wide text-muted-foreground uppercase">Bldg</span>
+      <span className="flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-md border bg-background leading-none" aria-hidden="true">
+        <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">Bldg</span>
         <span className="mt-0.5 text-sm font-semibold tabular-nums">{building.number}</span>
       </span>
       <span className="min-w-0 flex-1">

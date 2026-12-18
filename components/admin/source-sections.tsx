@@ -106,8 +106,8 @@ export function SourceSections({
           <h2 id="sections-heading" className="text-lg font-semibold">Knowledge Sections</h2>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">
             {manual
-              ? "Add one section per question with its complete answer. Paste from Word, Excel or Google Docs to keep lists and tables. Sections start as Drafts; only Published sections are used by WupAgent."
-              : <>{format === "pdf" ? "Extracted from this PDF or added by admins" : "Organized from this text or added by admins"}. Review each section against the original, edit it if needed, then publish. Only Published sections are used by WupAgent.</>}
+              ? "Add one section per question with its complete answer. Paste from Word, Excel or Google Docs to keep lists and tables. Sections start as Drafts; only Published sections are used by WUP Agent."
+              : <>{format === "pdf" ? "Extracted from this PDF or added by admins" : "Organized from this text or added by admins"}. Review each section against the original, edit it if needed, then publish. Only Published sections are used by WUP Agent.</>}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ export function SourceSections({
           <DialogHeader>
             <DialogTitle>Publish {drafts.length} draft {drafts.length === 1 ? "section" : "sections"}?</DialogTitle>
             <DialogDescription>
-              Confirm you have reviewed {drafts.length === 1 ? "it" : "them"} against the original {original}. Published sections are used by WupAgent to answer students. You can move a section back to Draft at any time.
+              Confirm you have reviewed {drafts.length === 1 ? "it" : "them"} against the original {original}. Published sections are used by WUP Agent to answer students. You can move a section back to Draft at any time.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -136,7 +136,7 @@ function AddInformationDialog({ area, open, onOpenChange }: { area: KnowledgeAcc
               <AreaIcon className="size-4 shrink-0 text-[#03452b]" aria-hidden="true" />
               <span className="min-w-0">
                 <span className="font-medium">{info.name}</span>
-                <span className="text-muted-foreground"> · {info.classification}{area === "public" ? "" : ": verified enrolled students only"}</span>
+                <span className="text-muted-foreground"> · {info.classification}{area === "public" ? "" : ": not shown on the public site"}</span>
               </span>
             </div>
           )}

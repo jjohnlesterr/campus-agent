@@ -108,7 +108,7 @@ function CollectionFormDialog({ open, onOpenChange, collection, area }: {
                   <span className="font-medium text-foreground/80">{areaInfo.classification}.</span>{" "}
                   {areaInfo.access === "public"
                     ? "Documents and sections in this category will be public."
-                    : "Documents and sections in this category will be restricted to verified enrolled students."}
+                    : "Documents and sections in this category will be restricted: not shown on the public site or used by the public assistant."}
                 </p>
               </div>
             </div>
@@ -246,7 +246,7 @@ function ConfirmPublicCheckbox({ id, checked, onChange, disabled }: { id: string
       <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} disabled={disabled} className="mt-0.5 size-4 shrink-0 accent-[#03452b]" />
       <span>
         <span className="font-medium">This information is approved for the public.</span>{" "}
-        <span className="text-muted-foreground">It becomes available to guests, visitors, applicants and every registered user, and WupAgent can use it in their answers.</span>
+        <span className="text-muted-foreground">It becomes available to everyone on the public site, without an account, and the public assistant can use it in its answers.</span>
       </span>
     </label>
   )

@@ -236,7 +236,7 @@ function sourceHealth({ status, analyzable, manual, verb, total, published, draf
   published: number
   drafts: number
 }): { title: string; detail: string } {
-  if (status === "archived") return { title: "Archived", detail: "This information and its sections are not used by WupAgent." }
+  if (status === "archived") return { title: "Archived", detail: "This information and its sections are not used by WUP Agent." }
   if (status === "processing") return { title: "Analyzing", detail: "Draft sections appear below when it finishes. Nothing is published automatically." }
   if (status === "failed") {
     return { title: "Analysis failed", detail: published ? "Published sections are still in use. Fix the issue above and re-analyze." : "Fix the issue above and analyze again." }
@@ -244,7 +244,7 @@ function sourceHealth({ status, analyzable, manual, verb, total, published, draf
   if (!analyzable) return { title: "Reference file", detail: "Stored for admins and the campus map. Images are not analyzed." }
   if (manual && total === 0) return { title: "No sections yet", detail: "Next: add a section for each question with its complete answer. Sections start as Drafts." }
   if (total === 0) return { title: verb === "Analyze" ? "Not analyzed yet" : "Not organized yet", detail: `Next: ${verb.toLowerCase()} this information to create draft knowledge sections for review, or add sections yourself.` }
-  if (drafts > 0) return { title: "Draft sections need review", detail: `Next: review ${drafts} draft ${drafts === 1 ? "section" : "sections"} below against the original, then publish. ${published ? `${published} published ${published === 1 ? "section is" : "sections are"} already in use.` : "Nothing is used by WupAgent until it is published."}` }
-  if (published > 0) return { title: "Published", detail: `${published} published ${published === 1 ? "section is" : "sections are"} used by WupAgent.` }
-  return { title: "No published sections", detail: "Publish reviewed sections to make them available to WupAgent." }
+  if (drafts > 0) return { title: "Draft sections need review", detail: `Next: review ${drafts} draft ${drafts === 1 ? "section" : "sections"} below against the original, then publish. ${published ? `${published} published ${published === 1 ? "section is" : "sections are"} already in use.` : "Nothing is used by WUP Agent until it is published."}` }
+  if (published > 0) return { title: "Published", detail: `${published} published ${published === 1 ? "section is" : "sections are"} used by WUP Agent.` }
+  return { title: "No published sections", detail: "Publish reviewed sections to make them available to WUP Agent." }
 }

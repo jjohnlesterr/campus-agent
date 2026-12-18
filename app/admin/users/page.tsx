@@ -187,7 +187,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
 
   return (
     <>
-      <PageHeader title="Users" description="Manage WupAgent user accounts, profile information and student verification.">
+      <PageHeader title="Users" description="Manage WUP Agent user accounts, profile information and student verification.">
         <Link href="/admin/users/new" className={buttonVariants({ variant: "outline", size: "lg" })}>
           <UserPlus aria-hidden="true" />
           Create account manually
@@ -356,7 +356,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                 ) : tab === "verified" ? (
                   <EmptyState icon={Users} title="No verified students yet." description="Approved verification requests appear here." />
                 ) : (
-                  <EmptyState icon={Users} title="No registered users yet." description="Accounts appear here once people sign up for WupAgent." />
+                  <EmptyState icon={Users} title="No registered users yet." description="Public sign-up is closed: visitors use WUP Agent without an account. Existing accounts appear here." />
                 )}
               </div>
             )}

@@ -146,7 +146,7 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
           <DialogHeader>
             <DialogTitle>Archive “{title}”?</DialogTitle>
             <DialogDescription>
-              This information and all of its sections will be archived. WupAgent and students stop using them right away. Nothing is deleted, and you can restore it later.
+              This information and all of its sections will be archived. WUP Agent and students stop using them right away. Nothing is deleted, and you can restore it later.
             </DialogDescription>
           </DialogHeader>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -163,7 +163,7 @@ export function SourceActions({ id, title, description, status, isPdf, isText, f
             <DialogTitle>Delete “{title}”?</DialogTitle>
             <DialogDescription>
               {publishedCount > 0
-                ? `This information has ${publishedCount} Published ${publishedCount === 1 ? "section" : "sections"} that WupAgent uses. Move them to Draft or archive it instead.`
+                ? `This information has ${publishedCount} Published ${publishedCount === 1 ? "section" : "sections"} that WUP Agent uses. Move them to Draft or archive it instead.`
                 : `The file${otherSectionCount ? ` and its ${otherSectionCount} Draft/Archived ${otherSectionCount === 1 ? "section" : "sections"}` : ""} will be permanently deleted. This cannot be undone.`}
             </DialogDescription>
           </DialogHeader>
@@ -229,7 +229,7 @@ function ReplaceFileDialog({ id, isPdf, open, onOpenChange, onDone }: {
           <DialogTitle>Replace file</DialogTitle>
           <DialogDescription>
             {isPdf
-              ? "Upload an updated PDF. Published sections stay available to WupAgent; re-analyze afterwards to review new or changed topics as Drafts."
+              ? "Upload an updated PDF. Published sections stay available to WUP Agent; re-analyze afterwards to review new or changed topics as Drafts."
               : "Upload an updated PNG or JPG/JPEG image."}
           </DialogDescription>
         </DialogHeader>

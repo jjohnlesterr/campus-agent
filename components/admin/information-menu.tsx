@@ -98,7 +98,7 @@ export function InformationMenu({ id, title, description, archived, processing, 
         <DialogContent className="sm:max-w-md" showCloseButton={!pending}>
           <DialogHeader>
             <DialogTitle>Archive “{title}”?</DialogTitle>
-            <DialogDescription>It and all of its sections stop being used by WupAgent and shown to students right away. Nothing is deleted, and you can restore it later.</DialogDescription>
+            <DialogDescription>It and all of its sections stop being used by WUP Agent and shown to students right away. Nothing is deleted, and you can restore it later.</DialogDescription>
           </DialogHeader>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
@@ -114,7 +114,7 @@ export function InformationMenu({ id, title, description, archived, processing, 
             <DialogTitle>Delete “{title}”?</DialogTitle>
             <DialogDescription>
               {publishedCount > 0
-                ? `It has ${publishedCount} Published ${publishedCount === 1 ? "section" : "sections"} that WupAgent uses. Move them to Draft or archive this information instead.`
+                ? `It has ${publishedCount} Published ${publishedCount === 1 ? "section" : "sections"} that WUP Agent uses. Move them to Draft or archive this information instead.`
                 : "The original file or text and its draft and archived sections are permanently deleted. This cannot be undone."}
             </DialogDescription>
           </DialogHeader>

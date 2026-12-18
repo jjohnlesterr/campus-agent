@@ -123,7 +123,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
             {area ? (
               <>
                 <AccessBadge access={area.access} />
-                <span>Inherited from {area.name}: every document and section here is {area.access === "public" ? "public" : "restricted to verified enrolled students"}.</span>
+                <span>Inherited from {area.name}: every document and section here is {area.access === "public" ? "public" : "not shown on the public site (restricted, awaiting public review)"}.</span>
               </>
             ) : (
               <span>Legacy: not in a knowledge area. Each document keeps its own access until this category is assigned to an area.</span>
@@ -147,7 +147,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-6">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">Source documents</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Upload a document, analyze it, review the draft sections, then publish them. Only Published sections are used by WupAgent.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">Upload a document, analyze it, review the draft sections, then publish them. Only Published sections are used by WUP Agent.</p>
         </div>
         <div className="flex flex-wrap gap-2">{addButtons}</div>
       </div>

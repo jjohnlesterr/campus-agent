@@ -154,7 +154,7 @@ async function InformationArea({ area, query, tab }: { area: KnowledgeArea; quer
                 ? "Try a different word, or clear the search to see everything."
                 : items.length
                   ? "Choose All to see every entry."
-                  : `Choose Add information to upload a PDF or write text. It is saved as a draft for review, and everything here is ${area.access === "public" ? "public once published" : "restricted to verified enrolled students"}.`
+                  : `Choose Add information to upload a PDF or write text. It is saved as a draft for review, and everything here is ${area.access === "public" ? "public once published" : "not shown on the public site (restricted, awaiting public review)"}.`
             }
           >
             {query && <Link href={hrefFor(tab, "")} className={buttonVariants({ variant: "outline" })}>Clear search</Link>}

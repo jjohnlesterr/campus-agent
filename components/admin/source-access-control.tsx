@@ -72,8 +72,8 @@ export function SourceAccessControl({ id, access, areaName = null }: { id: strin
             <DialogTitle>Make this source {ACCESS_LABELS[next]}?</DialogTitle>
             <DialogDescription>
               {next === "public"
-                ? "This document and all of its sections become available to guests, registered users and verified students once published. Only choose this for information the university has approved for the public."
-                : "This document and all of its sections become available only to verified students and administrators. Guests and unverified users stop seeing them right away."}
+                ? "This document and all of its sections become available to everyone on the public site and to the public assistant once published. Only choose this for information the university has approved for the public."
+                : "This document and all of its sections become restricted: they disappear from the public site and the public assistant right away."}
             </DialogDescription>
           </DialogHeader>
           {error && (

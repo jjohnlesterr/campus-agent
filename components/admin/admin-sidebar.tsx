@@ -28,7 +28,7 @@ const NAV_GROUPS: { id: string; label: string; items: NavItem[] }[] = [
     id: "administration",
     label: "Administration",
     items: [
-      { href: "/admin/users", label: "Users", icon: Users },
+      { href: "/admin/users", label: "Accounts", icon: Users },
       { href: "/admin/settings", label: "Settings", icon: Settings },
     ],
   },

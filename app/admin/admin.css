@@ -1,6 +1,6 @@
 /* Scoped to the admin console; student and public surfaces keep their styles. */
 
-/* Admin palette: the shared WupAgent palette (globals.css :root) plus status colors.
+/* Admin palette: the shared WUP Agent palette (globals.css :root) plus status colors.
    Set on :root only while the admin shell is mounted, so portalled dialogs and sheets
    use it too. */
 :root:has(.admin-shell) {
