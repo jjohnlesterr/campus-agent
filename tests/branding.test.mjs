@@ -33,8 +33,16 @@ test('every logo in the interface goes through the one mark component', () => {
   assert.match(read('components/assistant/chat-turns.tsx'), /<LogoMark /)
   for (const file of ['components/public/public-app-shell.tsx', 'components/admin/admin-sidebar.tsx', 'app/(auth)/layout.tsx', 'components/public/public-chat-view.tsx']) {
     assert.match(read(file), /<Logo(Mark)?\b/, file)
-    assert.doesNotMatch(read(file), /<img|next\/image|\/assets\/(logo|newlogo|wupagent)/, file)
+    assert.doesNotMatch(read(file), /<img|\/assets\/(logo|new-?logo|wup-?agent)/, file)
   }
+})
+
+test('the public sidebar footer shows the official university seal, framed by nothing', () => {
+  const shell = read('components/public/public-app-shell.tsx')
+  assert.match(shell, /src="\/assets\/wup-logo\.jpg"[^>]*width=\{40\} height=\{40\}[^>]*object-contain/)
+  assert.match(shell, /<RailTip label=\{UNIVERSITY\}>/)
+  assert.match(shell, /Cabanatuan City, Nueva Ecija/)
+  assert.doesNotMatch(shell, /Landmark/)
 })
 
 test('the generated icons and static mark come from the supplied logo', () => {

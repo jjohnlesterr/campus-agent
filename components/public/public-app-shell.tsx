@@ -2,7 +2,8 @@
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 import { Tooltip } from "@base-ui/react/tooltip"
-import { BookOpen, Building2, CalendarDays, History, Info, Landmark, Map as MapIcon, Menu, PanelLeftClose, PanelLeftOpen, SquarePen } from "lucide-react"
+import { BookOpen, Building2, CalendarDays, History, Info, Map as MapIcon, Menu, PanelLeftClose, PanelLeftOpen, SquarePen } from "lucide-react"
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
@@ -240,13 +241,15 @@ function SidebarContent({ collapsed, onToggle, onNavigate }: { collapsed: boolea
 
       {/* In place of an account menu: whose assistant this is. */}
       <div className={cn("flex shrink-0 items-center gap-3 border-t", collapsed ? "justify-center px-2 py-3" : "px-4 py-3.5")}>
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background text-[var(--brand-green)]"
-          title={collapsed ? UNIVERSITY : undefined}
-        >
-          <Landmark className="size-[18px]" aria-hidden="true" />
-          {collapsed && <span className="sr-only">{UNIVERSITY}</span>}
-        </span>
+        {collapsed ? (
+          <RailTip label={UNIVERSITY}>
+            <span tabIndex={0} className="flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <UniversitySeal alt={UNIVERSITY} />
+            </span>
+          </RailTip>
+        ) : (
+          <UniversitySeal alt="" />
+        )}
         {!collapsed && (
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="text-[0.8125rem] leading-snug font-medium text-foreground">{UNIVERSITY}</span>
@@ -256,6 +259,11 @@ function SidebarContent({ collapsed, onToggle, onNavigate }: { collapsed: boolea
       </div>
     </div>
   )
+}
+
+/** The official university seal, shown as supplied: no frame, no cropping. */
+function UniversitySeal({ alt }: { alt: string }) {
+  return <Image src="/assets/wup-logo.jpg" alt={alt} width={40} height={40} className="size-10 shrink-0 object-contain" />
 }
 
 /** Collapsed rail: one History button opening the saved conversation in a menu. */
