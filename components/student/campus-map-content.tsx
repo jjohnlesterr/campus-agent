@@ -32,7 +32,7 @@ export async function CampusMapContent({ db }: { db: DbClient }) {
         description="Find buildings, offices and colleges. Building numbers match the official campus map."
       />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex flex-col gap-4 lg:sticky lg:top-6">
           {signed?.signedUrl ? (
             <CampusMapViewer src={signed.signedUrl} />

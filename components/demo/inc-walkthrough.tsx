@@ -19,7 +19,7 @@ import type { StructuredAnswer } from "@/lib/ai/answer-types"
 // ?record=1 disables autoplay and exposes window.__demoSeek(t) for scripts/demo/record-inc-walkthrough.mjs.
 // Otherwise it plays once on load; press R to replay.
 
-const ASSISTANT_NAME = "WupAgent"
+const ASSISTANT_NAME = "WUP Agent"
 const DEMO_USER = { name: "Juan Dela Cruz", detail: "student@example.edu" }
 const DEMO_CONVERSATION = { id: "demo-inc-walkthrough", title: "Paano mag-ayos ng INC?" }
 const QUESTION = DEMO_CONVERSATION.title

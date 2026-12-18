@@ -69,8 +69,8 @@ export function CampusDirectory({ buildings, searchTerms = [] }: { buildings: Di
                   disabled={!expandable}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none enabled:cursor-pointer enabled:hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <span className="flex h-9 w-12 shrink-0 flex-col items-center justify-center rounded-md border bg-background leading-none" aria-hidden="true">
-                    <span className="text-[0.6rem] font-medium tracking-wide text-muted-foreground uppercase">Bldg</span>
+                  <span className="flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-md border bg-background leading-none" aria-hidden="true">
+                    <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">Bldg</span>
                     <span className="mt-0.5 text-sm font-semibold tabular-nums">{building.number}</span>
                   </span>
                   <span className="min-w-0 flex-1">

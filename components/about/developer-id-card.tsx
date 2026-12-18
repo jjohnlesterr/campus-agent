@@ -231,9 +231,9 @@ function Lanyard() {
       className="relative h-[150px] w-[34px] overflow-hidden border-x border-white/10 bg-[repeating-linear-gradient(90deg,rgb(255_255_255/0.05)_0_1px,transparent_1px_3px),repeating-linear-gradient(0deg,rgb(0_0_0/0.14)_0_1px,transparent_1px_4px),linear-gradient(90deg,#022c1c,#03452b_28%,#0b5d3c_50%,#03452b_72%,#022c1c)] [mask-image:linear-gradient(to_bottom,transparent,black_22%)] sm:h-[190px]"
     >
       <span className="absolute inset-x-0 top-3 flex flex-col items-center gap-6 font-mono text-[8px] font-semibold tracking-[0.3em] text-white/30 [writing-mode:vertical-rl]">
-        <span>WUPAGENT</span>
-        <span>WUPAGENT</span>
-        <span>WUPAGENT</span>
+        <span>WUP AGENT</span>
+        <span>WUP AGENT</span>
+        <span>WUP AGENT</span>
       </span>
     </div>
   )

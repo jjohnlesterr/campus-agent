@@ -21,7 +21,7 @@ const SIZES = {
 }
 
 /**
- * The user's profile photo, or their initials in the WupAgent soft green when there is
+ * The user's profile photo, or their initials in the WUP Agent soft green when there is
  * none or it can't be loaded (e.g. an expired link). Decorative: the name is always shown
  * beside it.
  */
