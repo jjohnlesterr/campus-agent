@@ -1,5 +1,7 @@
 # Campus Agent — Development Plan
 
+> **Direction update (Dec 2026, thesis panel revision):** the product is **WUP Agent** and is public-first. Visitors use the home-page assistant, School Guides, Departments, Campus Map, Academic Calendar and About without an account; there is no public sign-up, sign-in or question limit (server-side rate limiting only). Anonymous conversations live only in the visitor's browser tab. Only Published, public (Visitor Information) knowledge is used publicly; restricted handbook content awaits review (docs/knowledge-publication-review.md). Admin authentication, the /admin area, RLS, existing accounts and verification records are unchanged. Sections below that describe guest limits, sign-up or student verification are historical.
+
 > **Product change (2026-10-08):** the Events module is retired. University-wide **Announcements** (optional category, published date, optional source label/URL; no department targeting) now carry current notices — enrollment schedules, suspensions, advisories, scholarship reminders and official university activities. Campus Agent answers time-sensitive questions from Published announcements first. Sections below that describe Events or department-specific announcements are historical. The `events` table is kept, unused.
 
 ## 1. Project Overview
