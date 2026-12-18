@@ -1,13 +1,13 @@
 "use client"
 
-import { Building2, CircleAlert, FileText, ListChecks, LoaderCircle } from "lucide-react"
+import { Building2, FileText, ListChecks } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { askCampusAgent } from "@/app/app/(shell)/chat/actions"
 import { AnswerView } from "@/components/assistant/answer-view"
+import { AssistantTurn, ErrorNote, Thinking, UserBubble } from "@/components/assistant/chat-turns"
 import { QuestionComposer } from "@/components/assistant/question-composer"
 import { SimpleMarkdown } from "@/components/assistant/simple-markdown"
-import { LogoMark } from "@/components/shared/logo"
 import { CONVERSATION_DELETED_EVENT, type ChatMessage } from "@/lib/ai/chat-types"
 
 const ANSWER_PARTS = [
@@ -72,7 +72,7 @@ export function ChatView({
       }
       return true
     } catch {
-      setError("WupAgent could not complete this request right now. Please try again.")
+      setError("WUP Agent could not complete this request right now. Please try again.")
       return false
     } finally {
       setPendingQuestion(null)
@@ -126,7 +126,7 @@ export function ChatView({
       <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
         <ol className="flex flex-col gap-8" aria-label="Conversation">
           {messages.map((m) => (
-            <li key={m.id}>{m.role === "user" ? <UserBubble text={m.content} /> : <AssistantTurn message={m} assistantName={assistantName} />}</li>
+            <li key={m.id}>{m.role === "user" ? <UserBubble text={m.content} /> : <AssistantTurn assistantName={assistantName}>{m.answer ? <AnswerView answer={m.answer} /> : <SimpleMarkdown text={m.content} />}</AssistantTurn>}</li>
           ))}
           {pendingQuestion && (
             <>
@@ -152,58 +152,5 @@ export function ChatView({
         </div>
       </div>
     </div>
-  )
-}
-
-function UserBubble({ text }: { text: string }) {
-  return (
-    <div className="flex justify-end">
-      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-accent px-4 py-2.5 whitespace-pre-wrap text-accent-foreground">
-        <span className="sr-only">You asked: </span>
-        {text}
-      </p>
-    </div>
-  )
-}
-
-function AssistantTurn({ message, assistantName }: { message: ChatMessage; assistantName: string }) {
-  return (
-    <article className="flex gap-3" aria-label={`${assistantName} answer`}>
-      <AssistantMark />
-      <div className="min-w-0 flex-1 pt-0.5 leading-relaxed">
-        {message.answer ? <AnswerView answer={message.answer} /> : <SimpleMarkdown text={message.content} />}
-      </div>
-    </article>
-  )
-}
-
-function Thinking({ assistantName }: { assistantName: string }) {
-  return (
-    <div className="flex gap-3" role="status" aria-live="polite">
-      <AssistantMark />
-      <div className="pt-1.5">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 shrink-0 text-primary/70 motion-safe:animate-spin" aria-hidden="true" />
-          {assistantName} is checking university sources…
-        </p>
-      </div>
-    </div>
-  )
-}
-
-function AssistantMark() {
-  return (
-    <span className="mt-0.5 shrink-0" aria-hidden="true">
-      <LogoMark size={22} />
-    </span>
-  )
-}
-
-function ErrorNote({ message }: { message: string }) {
-  return (
-    <p role="alert" className="mt-4 flex items-start gap-2 text-sm text-destructive">
-      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      {message}
-    </p>
   )
 }

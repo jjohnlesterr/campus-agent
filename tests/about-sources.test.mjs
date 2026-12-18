@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
-const about = read('app/about/page.tsx')
+const about = read('app/(public)/about/page.tsx')
 
 test('the About page lists every source of information, with the official websites as links', () => {
   for (const name of [

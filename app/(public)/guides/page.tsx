@@ -1,10 +1,11 @@
 import type { Metadata } from "next"
 
 import { GuideList } from "@/components/guides/guide-list"
+import { PUBLIC_NAME } from "@/components/landing/brand"
 import { listPublishedGuides } from "@/lib/knowledge/guides"
 import { createPublicClient } from "@/lib/supabase/public"
 
-export const metadata: Metadata = { title: "School Guides" }
+export const metadata: Metadata = { title: `School Guides — ${PUBLIC_NAME}` }
 
 // Anonymous client: even a signed-in visitor only sees Published, public guides here.
 export default async function PublicGuidesPage() {

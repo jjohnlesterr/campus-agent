@@ -51,9 +51,9 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* WupAgent: cream canvas, white surfaces, forest-green actions and near-black green type.
+/* WUP Agent: cream canvas, white surfaces, forest-green actions and near-black green type.
    One palette for the whole app (sign-in, student app and, via app/admin/admin.css, the
-   admin console). The public pages fine-tune it under .landing-page below. Light theme
+   admin console). The public pages fine-tune it under .public-app below. Light theme
    only for the MVP. */
 :root {
   --canvas: #f4f6ed;
@@ -158,183 +158,36 @@
 }
 
 
-/* Public WupAgent pages (landing page and public guides): cream canvas, white surfaces,
-   forest-green actions and Geist type. Set on :root so the mobile menu, which portals
-   out of .landing-page, matches. */
-:root:has(.landing-page) {
-  --canvas: #f4f6ed;
+/* Public WUP Agent pages (the assistant and campus information pages): white surfaces, an
+   off-white sidebar, forest-green actions and Geist type. Set on :root so the mobile menu, which portals
+   out of .public-app, matches. */
+:root:has(.public-app) {
+  --canvas: #ffffff;
+  --public-sidebar: #f7f8f5;
   --accent-soft: #e9f0df;
   --brand-green: #006838;
   --background: #ffffff;
   --card: #ffffff;
   --popover: #ffffff;
-  --foreground: #142019;
-  --card-foreground: #142019;
-  --popover-foreground: #142019;
+  --foreground: #17271d;
+  --card-foreground: #17271d;
+  --popover-foreground: #17271d;
   --primary: #03452b;
   --primary-foreground: #ffffff;
-  --secondary: #eef2e6;
-  --secondary-foreground: #142019;
-  --muted: #eef2e6;
-  --muted-foreground: #56635b;
-  --accent: #dfebd4;
+  --secondary: #f1f3ee;
+  --secondary-foreground: #17271d;
+  --muted: #eef1ea;
+  --muted-foreground: #69756d;
+  --accent: #e3eedb;
   --accent-foreground: #03452b;
-  --border: #dde4d4;
-  --input: #cfd8c5;
+  --border: #e2e4df;
+  --input: #d7dbd3;
   --ring: #006838;
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-:root:has(.landing-page) ::selection {
+:root:has(.public-app) ::selection {
   background: #dfebd4;
-}
-
-/* Landing hero waves (components/landing/hero-waves.tsx). Decorative only: they sit behind
-   the hero content, take no pointer events and stay inside the hero box. */
-.hero-waves {
-  position: absolute;
-  inset: 0;
-  z-index: -10;
-  overflow: hidden;
-  pointer-events: none;
-  contain: strict;
-}
-
-.hero-waves svg {
-  position: absolute;
-  bottom: 0;
-  display: block;
-  overflow: visible;
-}
-
-.hero-waves-floor {
-  left: 0;
-  width: 100%;
-  height: min(14vh, 120px);
-}
-
-/* Each corner keeps its 900:520 shape. Width is capped by the viewport height too, so on
-   short, wide screens the bands never climb into the headline or chat. */
-.hero-waves-corner {
-  width: min(86vw, 560px);
-  aspect-ratio: 900 / 520;
-  opacity: 0.8;
-}
-
-.hero-waves-left {
-  left: 0;
-}
-
-.hero-waves-right {
-  right: 0;
-}
-
-@media (min-width: 640px) {
-  .hero-waves-corner {
-    width: min(58vw, 1040px, 85dvh);
-    opacity: 1;
-  }
-}
-
-/* Small phones: one corner is enough room; keep the left band low and quiet. */
-@media (max-width: 479px) {
-  .hero-waves-corner {
-    width: 92vw;
-    opacity: 0.6;
-  }
-
-  .hero-waves-right {
-    width: 70vw;
-  }
-}
-
-.hero-wave {
-  transform-box: view-box;
-  transform-origin: 50% 100%;
-  will-change: transform;
-  animation: hero-wave-drift 22s ease-in-out infinite alternate;
-}
-
-.hero-waves-left .hero-wave {
-  transform-origin: 0% 100%;
-}
-
-.hero-waves-right .hero-wave {
-  transform-origin: 100% 100%;
-}
-
-.hero-wave-1 {
-  animation-duration: 26s;
-}
-
-.hero-wave-2 {
-  animation-duration: 21s;
-  animation-delay: -6s;
-}
-
-.hero-wave-3 {
-  animation-duration: 17s;
-  animation-delay: -11s;
-}
-
-.hero-wave-4 {
-  animation-duration: 14s;
-  animation-delay: -4s;
-}
-
-.hero-waves-right .hero-wave {
-  animation-direction: alternate-reverse;
-}
-
-.hero-wave-floor {
-  animation-name: hero-wave-floor;
-  animation-duration: 30s;
-}
-
-@keyframes hero-wave-drift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1, 1);
-  }
-  50% {
-    transform: translate3d(14px, 6px, 0) scale(1.02, 0.97);
-  }
-  100% {
-    transform: translate3d(-10px, -4px, 0) scale(0.99, 1.03);
-  }
-}
-
-@keyframes hero-wave-floor {
-  from {
-    transform: translate3d(-24px, 0, 0);
-  }
-  to {
-    transform: translate3d(24px, 0, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-wave {
-    animation: none;
-    will-change: auto;
-  }
-}
-
-/* Public footer: wave layers drift left by one wave period, then loop seamlessly. */
-@keyframes footer-drift {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-.footer-drift {
-  animation: footer-drift 100s linear infinite;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .footer-drift {
-    animation: none;
-  }
 }
 
 /* Rich knowledge section text: the admin editor and every reader view use the same styles,
@@ -374,3 +227,23 @@
 .rich-editor .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none; }
 .rich-editor .ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: color-mix(in oklab, var(--primary) 12%, transparent); pointer-events: none; }
 .rich-editor .ProseMirror-selectednode { outline: 2px solid var(--ring); }
+
+/* Voice input: a soft green ring pulsing while the microphone listens (a still ring when motion is reduced). */
+@keyframes voice-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--brand-green) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--brand-green) 0%, transparent);
+  }
+}
+.voice-pulse {
+  animation: voice-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-pulse {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--brand-green) 35%, transparent);
+  }
+}

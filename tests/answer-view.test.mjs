@@ -19,7 +19,8 @@ function loadTs(relative) {
 }
 const mocks = {
   '@/lib/ai/answer-types': loadTs('lib/ai/answer-types.ts'),
-  'next/link': { default: ({ children }) => React.createElement('a', null, children) },
+  '@/lib/ai/answer-links': loadTs('lib/ai/answer-links.ts'),
+  'next/link': { default: ({ children, href }) => React.createElement('a', { href }, children) },
   '@/components/assistant/simple-markdown': { SimpleMarkdown: ({ text }) => React.createElement('span', null, text) },
   '@/components/ui/button': { buttonVariants: () => '' },
   '@/lib/announcements': { safeSourceUrl: () => null },
@@ -58,4 +59,25 @@ test('no-source fallback remains distinct from a cited partial answer', () => {
   const html = render({ ...complete, status: 'not_found', summary: 'No reliable university source was found.', sources: [], steps: [], details: '' }, 'student')
   assert.match(html, /No reliable university source was found/)
   assert.doesNotMatch(html, /University FAQ|Source:|Not covered/)
+})
+
+test('public answers link to the public Campus Map, Departments and Calendar, and hide account-only pages', () => {
+  const map = render({ ...complete, location: { buildingNumbers: [12], mapAvailable: true } }, 'public')
+  assert.match(map, /href="\/campus-map#building-12"/)
+  assert.doesNotMatch(map, /href="\/app\//)
+  const departments = render({ ...complete, link: { label: 'View departments', href: '/app/departments' } }, 'public')
+  assert.match(departments, /href="\/departments"/)
+  const calendar = render({ ...complete, link: { label: 'View academic calendar', href: '/academic-year/2026-2027' } }, 'public')
+  assert.match(calendar, /href="\/academic-year\/2026-2027"/)
+  for (const href of ['/app/announcements', '/app/profile', '/signup', 'https://evil.example/x']) {
+    const html = render({ ...complete, link: { label: 'Hidden', href } }, 'public')
+    assert.doesNotMatch(html, /Hidden/, href + ' must not be offered to public visitors')
+  }
+})
+
+test('student answers keep their in-app links', () => {
+  const map = render({ ...complete, location: { buildingNumbers: [3, 4], mapAvailable: true } }, 'student')
+  assert.match(map, /href="\/app\/map"/)
+  const announcements = render({ ...complete, link: { label: 'View all announcements', href: '/app/announcements' } }, 'student')
+  assert.match(announcements, /href="\/app\/announcements"/)
 })

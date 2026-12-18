@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-// Geist is the WupAgent typeface across the app (--font-sans in globals.css).
+// Geist is the WUP Agent typeface across the app (--font-sans in globals.css).
 const geist = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "WupAgent",
+  title: "WUP Agent",
   description: "Find official university procedures, offices and academic information.",
 };
 

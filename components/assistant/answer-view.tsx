@@ -4,13 +4,15 @@ import Link from "next/link"
 import { SimpleMarkdown } from "@/components/assistant/simple-markdown"
 import { buttonVariants } from "@/components/ui/button"
 import { type AnswerSource, type LocationInfo, type StructuredAnswer, stripStepNumber } from "@/lib/ai/answer-types"
+import { type AnswerVariant, answerHref } from "@/lib/ai/answer-links"
 import { safeSourceUrl } from "@/lib/announcements"
 
-/** Opens the student Campus Map, scrolled to the building when there is just one. */
-function CampusMapLink({ location }: { location?: LocationInfo }) {
+/** Opens the Campus Map (public or in-app), scrolled to the building when there is just one. */
+function CampusMapLink({ location, variant }: { location?: LocationInfo; variant: AnswerVariant }) {
   if (!location?.mapAvailable) return null
   const [only] = location.buildingNumbers
-  const href = location.buildingNumbers.length === 1 ? `/app/map#building-${only}` : "/app/map"
+  const href = answerHref(location.buildingNumbers.length === 1 ? `/app/map#building-${only}` : "/app/map", variant)
+  if (!href) return null
   return (
     <Link href={href} className={buttonVariants({ variant: "outline", className: "self-start" })}>
       <MapIcon aria-hidden="true" />
@@ -19,12 +21,12 @@ function CampusMapLink({ location }: { location?: LocationInfo }) {
   )
 }
 
-/** In-app follow-up page for structured answers ("View all announcements"). */
-function AnswerLink({ link }: { link?: StructuredAnswer["link"] }) {
-  // In-app pages, or Sign up for guests (student-verification guidance).
-  if (!link || !(link.href.startsWith("/app/") || link.href === "/signup")) return null
+/** Follow-up page for structured answers ("View departments"), when this reader can open it. */
+function AnswerLink({ link, variant }: { link?: StructuredAnswer["link"]; variant: AnswerVariant }) {
+  const href = link ? answerHref(link.href, variant) : null
+  if (!link || !href) return null
   return (
-    <Link href={link.href} className={buttonVariants({ variant: "outline", className: "self-start" })}>
+    <Link href={href} className={buttonVariants({ variant: "outline", className: "self-start" })}>
       {link.label}
       <ArrowRight aria-hidden="true" />
     </Link>
@@ -66,7 +68,7 @@ function SourceLine({ sources }: { sources: AnswerSource[] }) {
 // Show supported details and specific omissions in the answer's own language,
 // followed by citations. Complete answers need no limitation note.
 
-export function AnswerView({ answer }: { answer: StructuredAnswer; variant?: "student" | "public" }) {
+export function AnswerView({ answer, variant = "student" }: { answer: StructuredAnswer; variant?: AnswerVariant }) {
   if (answer.status === "error") {
     return (
       <p className="flex items-start gap-2 text-destructive">
@@ -82,8 +84,8 @@ export function AnswerView({ answer }: { answer: StructuredAnswer; variant?: "st
           <Info className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           {answer.summary}
         </p>
-        <CampusMapLink location={answer.location} />
-        <AnswerLink link={answer.link} />
+        <CampusMapLink location={answer.location} variant={variant} />
+        <AnswerLink link={answer.link} variant={variant} />
       </div>
     )
   }
@@ -143,8 +145,8 @@ export function AnswerView({ answer }: { answer: StructuredAnswer; variant?: "st
         <p className="text-sm text-muted-foreground">{answer.gaps}</p>
       )}
 
-      <CampusMapLink location={answer.location} />
-      <AnswerLink link={answer.link} />
+      <CampusMapLink location={answer.location} variant={variant} />
+      <AnswerLink link={answer.link} variant={variant} />
 
       <SourceLine sources={answer.sources} />
     </div>

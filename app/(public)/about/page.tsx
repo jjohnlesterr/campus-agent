@@ -6,13 +6,10 @@ import { AboutGallery, type GallerySlide } from "@/components/about/about-galler
 import { DeveloperIdCard } from "@/components/about/developer-id-card"
 import { SocialLinks } from "@/components/about/social-links"
 import { PUBLIC_NAME } from "@/components/landing/brand"
-import { LandingFooter } from "@/components/landing/landing-footer"
-import { LandingNav } from "@/components/landing/landing-nav"
-import { getCurrentProfile, homePathFor } from "@/lib/auth"
 
 export const metadata: Metadata = {
   title: `About — ${PUBLIC_NAME}`,
-  description: "Why WupAgent exists, where its information comes from, and who built it.",
+  description: "Why WUP Agent exists, where its information comes from, and who built it.",
 }
 
 const GALLERY: GallerySlide[] = [
@@ -71,8 +68,8 @@ const DEVELOPER = {
   year: "2026",
   // Image path in /public; remove it to show the placeholder instead.
   portraitSrc: "/assets/2x2.jpg" as string | undefined,
-  projectTitle: "WupAgent: An AI-Powered Information and Process System Using Reliable Academic Information",
-  bio: "The project explores how artificial intelligence can make university information easier to reach and trust. WupAgent answers questions using information gathered from official university sources, guides users through institutional processes step by step, and points them to the right office whenever official confirmation is needed.",
+  projectTitle: "WUP Agent: An AI-Powered Information and Process System Using Reliable Academic Information",
+  bio: "The project explores how artificial intelligence can make university information easier to reach and trust. WUP Agent answers questions using information gathered from official university sources, guides users through institutional processes step by step, and points them to the right office whenever official confirmation is needed.",
   socials: [
     { platform: "facebook", label: "Facebook", href: "https://www.facebook.com/johnlestertan" },
     { platform: "github", label: "GitHub", href: "https://github.com/jjohnlesterr" },
@@ -83,14 +80,10 @@ const DEVELOPER = {
 const eyebrow = "text-xs font-semibold tracking-[0.16em] text-[var(--brand-green)] uppercase"
 const sectionHeading = "text-3xl font-bold tracking-[-0.035em] sm:text-4xl lg:text-[2.75rem] lg:leading-[1.08]"
 
-export default async function AboutPage() {
-  const profile = await getCurrentProfile()
-
+export default function AboutPage() {
   return (
-    <div className="landing-page flex flex-1 flex-col overflow-x-clip bg-[var(--canvas)]">
-      <LandingNav account={profile ? { homeHref: homePathFor(profile.role) } : null} />
-
-      <main className="flex-1">
+    <div className="flex flex-1 flex-col overflow-x-clip bg-[var(--canvas)]">
+      <div className="flex-1">
         {/* Intro */}
         <section aria-labelledby="about-title" className="mx-auto max-w-7xl px-4 pt-14 pb-20 sm:px-6 sm:pt-20 lg:px-8 lg:pb-28">
           <div className="mx-auto max-w-3xl text-center">
@@ -256,16 +249,14 @@ export default async function AboutPage() {
             </h2>
             <p className="mt-4 text-lg text-muted-foreground">Explore Wesleyan with {PUBLIC_NAME}.</p>
             <Link
-              href="/#ask"
+              href="/"
               className="mt-9 inline-flex h-12 items-center justify-center rounded-full bg-primary px-7 text-sm font-medium text-primary-foreground transition-[background-color,transform] duration-150 ease-out outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
             >
               Ask {PUBLIC_NAME}
             </Link>
           </div>
         </section>
-      </main>
-
-      <LandingFooter />
+      </div>
     </div>
   )
 }

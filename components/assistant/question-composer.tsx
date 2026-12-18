@@ -1,8 +1,12 @@
 "use client"
 
 import { ArrowUp, LoaderCircle, type LucideIcon } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
+import { LISTENING_MESSAGE, VoiceInputControls } from "@/components/assistant/voice-controls"
+import { VOICE_ERRORS, useSpeechRecognition } from "@/hooks/use-speech-recognition"
+import { stopReadAloud } from "@/lib/speech/read-aloud"
+import { type VoiceLanguage, mergeTranscript } from "@/lib/speech/speech-text"
 import { cn } from "cn"
 
 /** An example question chip: plain text, or text with a small leading icon. */
@@ -21,6 +25,7 @@ export function QuestionComposer({
   size = "default",
   autoFocus = false,
   centerSuggestions = false,
+  voice = false,
 }: {
   placeholder: string
   suggestions?: Suggestion[]
@@ -37,11 +42,44 @@ export function QuestionComposer({
    * width, so its three chips share one row on desktop and wrap on phones.
    */
   centerSuggestions?: boolean | "narrow" | "full" | "row"
+  /**
+   * Offer voice input (browser speech recognition) beside the send button, where the browser
+   * supports it. The transcript goes into the text box to review; it is never sent by itself.
+   */
+  voice?: boolean
 }) {
   const id = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [value, setValue] = useState("")
   const [status, setStatus] = useState<string | null>(null)
+  const [voiceLang, setVoiceLang] = useState<VoiceLanguage>("en-PH")
+  // The typed text when listening started: kept, with the transcript after it.
+  const typedBeforeVoice = useRef("")
+  const speech = useSpeechRecognition(voiceLang, {
+    onStart: () => {
+      stopReadAloud() // never talk over the microphone
+      typedBeforeVoice.current = value
+      setStatus(null)
+    },
+    onTranscript: (transcript) => setValue(mergeTranscript(typedBeforeVoice.current, transcript)),
+    onCancel: () => setValue(typedBeforeVoice.current),
+  })
+  const voiceOn = voice && speech.supported
+  const voiceMessage = !voiceOn ? null : speech.listening ? LISTENING_MESSAGE : speech.error ? VOICE_ERRORS[speech.error] : null
+  const statusText = voiceMessage ?? status
+
+  // Fit the box to dictated text, and when listening ends hand the text back for editing.
+  const wasListening = useRef(false)
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!voiceOn || !el) return
+    resize(el)
+    if (wasListening.current && !speech.listening && window.matchMedia("(pointer: fine)").matches) {
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+    }
+    wasListening.current = speech.listening
+  }, [value, voiceOn, speech.listening])
 
   function resize(el: HTMLTextAreaElement) {
     el.style.height = "auto"
@@ -58,6 +96,7 @@ export function QuestionComposer({
       setStatus(notConnectedMessage ?? null)
       return
     }
+    speech.cancel(false) // sending ends listening; late words must not refill the box
     setValue("")
     const ok = await onAsk(question)
     if (!ok) setValue(question)
@@ -85,9 +124,15 @@ export function QuestionComposer({
           e.preventDefault()
           void send(value)
         }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && speech.listening) {
+            e.preventDefault()
+            speech.cancel()
+          }
+        }}
         className={cn(
-          "group flex items-end gap-2 rounded-xl border border-input bg-background p-2 shadow-[0_1px_2px_oklch(0.22_0.03_155/0.06),0_4px_16px_-6px_oklch(0.22_0.03_155/0.12)] transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25",
-          size === "large" && "p-2.5"
+          "group flex items-end gap-2 rounded-2xl border border-input bg-background p-2 shadow-[0_1px_3px_oklch(0.22_0.03_155/0.06)] transition-[border-color,box-shadow] focus-within:border-[var(--brand-green)]/60 focus-within:ring-3 focus-within:ring-ring/15",
+          size === "large" && "p-2.5 pl-3"
         )}
       >
         <label htmlFor={id} className="sr-only">
@@ -102,10 +147,12 @@ export function QuestionComposer({
           autoFocus={autoFocus}
           maxLength={1000}
           placeholder={placeholder}
-          aria-describedby={status ? `${id}-status` : undefined}
+          aria-describedby={statusText ? `${id}-status` : undefined}
+          readOnly={speech.listening}
           onChange={(e) => {
             setValue(e.target.value)
             setStatus(null)
+            speech.clearError()
             resize(e.target)
           }}
           onKeyDown={(e) => {
@@ -115,15 +162,27 @@ export function QuestionComposer({
             }
           }}
           className={cn(
-            "max-h-[200px] min-h-10 flex-1 resize-none bg-transparent px-2 py-2 leading-6 outline-none field-sizing-content placeholder:text-muted-foreground",
-            size === "large" ? "text-base sm:text-lg" : "text-base"
+            "max-h-[200px] min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 outline-none field-sizing-content placeholder:text-muted-foreground",
+            size === "large" && "min-h-12 py-3"
           )}
         />
+        {voiceOn && (
+          <VoiceInputControls
+            lang={voiceLang}
+            onLangChange={setVoiceLang}
+            listening={speech.listening}
+            disabled={busy}
+            onStart={speech.start}
+            onStop={speech.stop}
+            onCancel={() => speech.cancel()}
+            size={size}
+          />
+        )}
         <button
           type="submit"
           aria-label={busy ? "Waiting for answer" : "Ask"}
           className={cn(
-            "inline-flex shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-[background-color,opacity,transform] duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:cursor-pointer enabled:hover:bg-primary/90 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none motion-reduce:enabled:active:scale-100",
+            "inline-flex shrink-0 items-center justify-center rounded-xl bg-[var(--brand-green)] text-white transition-[background-color,opacity,transform] duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:cursor-pointer enabled:hover:bg-primary enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none motion-reduce:enabled:active:scale-100",
             size === "large" ? "size-10" : "size-9"
           )}
           disabled={busy || !value.trim()}
@@ -139,9 +198,10 @@ export function QuestionComposer({
       <p
         id={`${id}-status`}
         role="status"
-        className={cn("text-sm text-muted-foreground", !status && "sr-only")}
+        className={cn("flex items-start gap-2 text-sm text-muted-foreground", !statusText && "sr-only")}
       >
-        {status}
+        {voiceOn && speech.listening && <span aria-hidden="true" className="voice-pulse mt-1.5 size-2 shrink-0 rounded-full bg-[var(--brand-green)]" />}
+        {statusText}
       </p>
 
       {suggestions.length > 0 && (
