@@ -10,10 +10,10 @@ export type KnowledgeAccess = "public" | "authenticated"
 
 export const ACCESS_LABELS: Record<KnowledgeAccess, string> = {
   public: "Public",
-  authenticated: "Enrolled Students",
+  authenticated: "Restricted",
 }
 
 export const ACCESS_DESCRIPTIONS: Record<KnowledgeAccess, string> = {
-  public: "Guests, registered users and verified students.",
-  authenticated: "Verified students and administrators only.",
+  public: "Everyone, without an account (the public assistant and School Guides).",
+  authenticated: "Not public: administrators and verified students only. Awaiting public review.",
 }

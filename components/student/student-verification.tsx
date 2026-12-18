@@ -109,7 +109,7 @@ export function StudentVerification({
         <div className="mt-5 rounded-lg border border-[#b9d8c2] bg-accent/50 px-4 py-3 text-sm leading-relaxed">
           <p className="font-medium text-[#03452b]">Your enrollment is verified.</p>
           <p className="mt-1 text-muted-foreground">
-            You can now access enrolled-student information in WupAgent answers and School Guides.
+            You can now access enrolled-student information in WUP Agent answers and School Guides.
             {verification.verifiedAt && <> Verified {formatDate.verifiedAt}.</>}
             {verification.expiresAt && <> Valid until {formatDate.expiresAt}.</>}
           </p>

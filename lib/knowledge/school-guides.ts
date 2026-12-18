@@ -111,7 +111,7 @@ export type GuideArea = {
 
 const AREA_INFO: Record<GuideArea["key"], { name: string; description: string }> = {
   visitor: { name: "Visitor Information", description: "Admissions, campus and general university information." },
-  enrolled: { name: "Enrolled Student Information", description: "Policies and procedures for verified enrolled students." },
+  enrolled: { name: "Enrolled Student Information", description: "Policies and procedures not yet approved for the public site." },
   other: { name: "Other guides", description: "University guides not yet placed in a knowledge area." },
 }
 

@@ -49,7 +49,7 @@ export const ERROR_MESSAGE = "I couldn't complete this request right now. Please
 const MAX_PASSAGES = 5
 const SEARCH_CANDIDATES = 20 // leave room for handbook hits after irrelevant updates are removed
 
-const SYSTEM_PROMPT = `You are Campus Agent, an assistant that helps university students understand official school procedures.
+const SYSTEM_PROMPT = `You are WUP Agent, the information assistant of Wesleyan University–Philippines. You help visitors, prospective students, parents and students understand official university information and procedures.
 
 Answer only from the university sources in the user's message (inside <sources>).
 - Every source was published by university staff and counts as verified, whatever its topic; some are not about academics. Decide relevance only by whether a source answers the question, never by whether the topic seems school-related.
@@ -273,7 +273,7 @@ async function answer(question: string, q: string, previous: string | null, isPu
     const client = db ?? (await createClient())
     const programsQuestion = detectProgramsQuestion(q, await getDepartmentCodes(client))
     if (programsQuestion) {
-      const programs = await answerProgramsQuestion(programsQuestion, language, client, { linkToList: !isPublic })
+      const programs = await answerProgramsQuestion(programsQuestion, language, client, { linkToList: true })
       return { ...programs, text: answerToMarkdown(programs), retrieved: [] }
     }
   } catch (error) {

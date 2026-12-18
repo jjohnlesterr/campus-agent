@@ -159,6 +159,7 @@ test('duplicate step numbers are removed; decimals, amounts and dates are kept',
 
 test('stored and new answers render each step number once, in both chat surfaces', () => {
   const { AnswerView } = load('components/assistant/answer-view.tsx', {
+    '@/lib/ai/answer-links': load('lib/ai/answer-links.ts'),
     '@/lib/ai/answer-types': answerTypes,
     'next/link': { default: ({ children, href }) => React.createElement('a', { href }, children) },
     '@/components/assistant/simple-markdown': { SimpleMarkdown: ({ text }) => React.createElement('span', null, text) },
@@ -277,22 +278,27 @@ test('steps Claude numbers itself are stored once-numbered', async () => {
 
 // ---------- Access ----------
 
-test('enrolled-student topics get verification guidance that reveals nothing about records', () => {
+const ACCOUNT_PROMPT = /sign ?up|sign in|log ?in|create an account|gumawa ng account|verif|profile|\/signup|\/app\/profile/i
+
+test('enrolled-student topics get an office fallback that reveals nothing about records', () => {
   for (const q of ['How do I fix an INC?', 'Ano ang dress code?', 'Anong student organizations ang meron?', 'student organizations lahat ng programs', "What are the Dean's List requirements?", 'How do I get an exam permit?']) {
     assert.ok(guidance.isStudentTopic(q), q)
   }
   for (const q of ['How do I enroll?', 'Magkano tuition sa CECT?', 'May entrance exam ba?', 'Where is the Registrar?', 'What scholarships are available?']) {
     assert.ok(!guidance.isStudentTopic(q), q)
   }
-  const guest = guidance.verificationGuidance('en', false)
-  assert.match(guest.summary, /only to verified enrolled students/)
-  assert.equal(guest.link.href, '/signup')
-  const student = guidance.verificationGuidance('en', true)
-  assert.equal(student.summary, 'Some academic policies and student-specific procedures are available only to verified enrolled students. You may request student verification through your Profile.')
-  assert.equal(student.link.href, '/app/profile')
-  assert.match(guidance.verificationGuidance('fil', true).summary, /verified na enrolled student/)
+  const en = guidance.restrictedTopicGuidance('en')
+  const fil = guidance.restrictedTopicGuidance('fil')
+  assert.equal(en.summary, "This information isn't available through WUP Agent. For academic policies and procedures for enrolled students, please contact the Office of the Registrar or the university office responsible for it.")
+  assert.match(fil.summary, /makipag-ugnayan sa Office of the Registrar/)
+  // No account, sign-up, verification or profile prompt, and no link at all.
+  for (const g of [en, fil]) {
+    assert.doesNotMatch(g.summary, ACCOUNT_PROMPT)
+    assert.deepEqual(Object.keys(g), ['summary'])
+  }
+  assert.equal(guidance.verificationGuidance, undefined)
   // A fixed reply: no title, count or existence of any record.
-  assert.doesNotMatch(JSON.stringify([guest, student]), /Handbook|Incomplete Grades|section|found/i)
+  assert.doesNotMatch(JSON.stringify([en, fil]), /Handbook|Incomplete Grades|section|found/i)
 })
 
 /** The signed-in chat action with a fake Supabase session (RLS is the database's job; here we record what is read). */
@@ -340,16 +346,17 @@ test('history is only the student\'s own earlier questions in this conversation'
   assert.deepEqual(answerCalls[0].options.history, ['Magkano tuition sa CECT?', 'Paano naman sa Nursing?'])
 })
 
-test('unverified and revoked students get guidance; verification is re-read on every question', async () => {
+test('unverified and revoked students get the office fallback; access is re-read on every question', async () => {
   for (const state of ['none', 'pending', 'rejected', 'revoked']) {
     const { ask, inserts, verificationReads } = chatAction({ verification: state, result: notFound('how do i fix an inc') })
     const out = await ask('How do I fix an INC?')
     assert.equal(out.ok, true)
     assert.equal(verificationReads.length, 1, state)
     const saved = inserts.find((i) => i.row.role === 'assistant').row
-    assert.match(saved.response_metadata.summary, /only to verified enrolled students/, state)
-    assert.equal(saved.response_metadata.link.href, '/app/profile')
-    assert.match(saved.content, /only to verified enrolled students/)
+    assert.match(saved.response_metadata.summary, /contact the Office of the Registrar/, state)
+    assert.equal(saved.response_metadata.link, undefined)
+    assert.match(saved.content, /contact the Office of the Registrar/)
+    assert.doesNotMatch(JSON.stringify(saved), ACCOUNT_PROMPT)
   }
   // Verified: a genuine not-found stays a not-found.
   const verified = chatAction({ verification: 'verified', result: notFound('how do i fix an inc') })
@@ -362,34 +369,31 @@ test('unverified and revoked students get guidance; verification is re-read on e
   assert.match(general.inserts.find((i) => i.row.role === 'assistant').row.response_metadata.summary, /couldn't find/)
 })
 
-test('access revoked mid-conversation: the next follow-up is searched under current access and gets guidance', async () => {
+test('access revoked mid-conversation: the next follow-up is searched under current access and gets the fallback', async () => {
   // Earlier turn: verified, answered. Now revoked: RLS hides restricted sources, so the pipeline finds nothing.
   const { ask, answerCalls, inserts } = chatAction({ verification: 'revoked', earlier: ['How do I fix an INC?'], result: notFound('magkano yung fee fix inc') })
   await ask('Magkano yung fee?')
   // Only the earlier question is passed on — the earlier (restricted) answer never is.
   assert.deepEqual(answerCalls[0].options.history, ['How do I fix an INC?'])
   const saved = inserts.find((i) => i.row.role === 'assistant').row
-  assert.match(saved.response_metadata.summary, /verified na enrolled student/, 'Filipino follow-up, Filipino guidance')
+  assert.match(saved.response_metadata.summary, /Hindi available sa WUP Agent/, 'Filipino follow-up, Filipino fallback')
+  assert.doesNotMatch(JSON.stringify(saved), ACCOUNT_PROMPT)
   assert.doesNotMatch(JSON.stringify(saved), /completion fee|₱/)
 })
 
-test('the landing page sends only earlier questions, validated, and its guidance links to Sign up', async () => {
+test('the public assistant sends only earlier questions, validated, with no sign-up or verification prompt', async () => {
   const calls = []
   const { askPublic } = load('app/actions.ts', {
     'next/headers': { headers: async () => new Map([['x-forwarded-for', '10.9.9.9']]) },
     '@/lib/ai/campus-agent': { answerQuestion: async (q, options) => { calls.push(options); return { ...notFound('anong student organizations ang meron'), handledLocally: false } } },
     '@/lib/ai/follow-up': followUp,
-    '@/lib/ai/language': language,
-    '@/lib/ai/restricted-guidance': guidance,
-    '@/lib/auth': { getCurrentProfile: async () => null },
-    '@/lib/guest-quota': { readGuestQuota: async () => ({ count: 0 }), remainingQuestions: () => 3, recordGuestQuestion: async (g) => g, GUEST_LIMIT_MESSAGE: 'limit' },
-    '@/lib/supabase/server': { createClient: async () => ({}) },
-    '@/lib/verification': { getMyVerification: async () => ({ state: 'none' }) },
+    '@/lib/rate-limit': load('lib/rate-limit.ts'),
   })
   const result = await askPublic('Anong student organizations ang meron?', ['a', 'b', 'c', 'd'])
   assert.deepEqual(calls[0].history, [], 'more than 3 entries is malformed and ignored')
-  assert.equal(result.answer.link.href, '/signup')
-  assert.match(result.answer.summary, /verified na enrolled student/)
+  assert.equal(calls[0].audience, 'public')
+  assert.equal(result.answer.link, undefined, 'no Sign up link')
+  assert.doesNotMatch(result.answer.summary, /verified|sign up|mag-sign up/i)
   await askPublic('E sa CBA?', ['Magkano tuition sa CECT?'])
   assert.deepEqual(calls[1].history, ['Magkano tuition sa CECT?'])
   await askPublic('E sa CBA?', 'not an array')

@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server"
 const AREA_ICONS = { visitor: Globe, enrolled: GraduationCap, other: Library } as const
 
 // School Guides: the university's published information, grouped by knowledge area and
-// information entry — the same Published sections WupAgent answers from. RLS limits what each
+// information entry — the same Published sections WUP Agent answers from. RLS limits what each
 // user receives: guests and unverified students see Visitor Information only.
 export default async function GuidesPage() {
   await requireProfile()
@@ -23,7 +23,7 @@ export default async function GuidesPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <PageHeader title="School Guides" description="Official university information — the same published information WupAgent answers from." />
+      <PageHeader title="School Guides" description="Official university information — the same published information WUP Agent answers from." />
 
       {areas === null ? (
         <p role="alert" className="mt-6 text-sm text-destructive">School guides could not be loaded. Please try again.</p>

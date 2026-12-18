@@ -1,7 +1,7 @@
-// Guidance for guests and unverified users who ask about enrolled-student topics (grades,
+// Fallback for users without access who ask about enrolled-student topics (grades,
 // INC, dress code, student organizations…). Pure module: no database or AI.
 //
-// Decided only from the question's topic and the user's own verification state — never from
+// Decided only from the question's topic and the user's own access — never from
 // what restricted records exist. Restricted sources are never read for these users (RLS
 // hides them from their own session), so the same reply is given whether or not such
 // information exists, and no title, metadata or existence is revealed.
@@ -18,31 +18,21 @@ export function isStudentTopic(question: string) {
   return STUDENT_TOPICS.test(normalize(question))
 }
 
-export type VerificationGuidance = { summary: string; link: { label: string; href: string } }
+export type RestrictedTopicGuidance = { summary: string }
 
 /**
- * The reply for an unverified user. `signedIn`: false for guests (sign up first),
- * true for signed-in users who are not verified (request verification in Profile).
+ * The fixed reply when an enrolled-student topic has no answer the user may see. WUP Agent
+ * needs no account, so it never suggests signing up, signing in, verifying or a profile page:
+ * it points to the university office instead (the same office as the general fallback).
  */
-export function verificationGuidance(language: ReplyLanguage, signedIn: boolean): VerificationGuidance {
-  if (language === "fil") {
-    return signedIn
-      ? {
-          summary: "Ang ilang academic policy at proseso para sa mga estudyante ay para lamang sa mga verified na enrolled student. Maaari kang humiling ng student verification sa iyong Profile.",
-          link: { label: "Pumunta sa Profile", href: "/app/profile" },
-        }
-      : {
-          summary: "Ang ilang academic policy at proseso para sa mga estudyante ay para lamang sa mga verified na enrolled student. Gumawa ng account, saka humiling ng student verification sa iyong Profile.",
-          link: { label: "Mag-sign up", href: "/signup" },
-        }
-  }
-  return signedIn
+export function restrictedTopicGuidance(language: ReplyLanguage): RestrictedTopicGuidance {
+  return language === "fil"
     ? {
-        summary: "Some academic policies and student-specific procedures are available only to verified enrolled students. You may request student verification through your Profile.",
-        link: { label: "Go to Profile", href: "/app/profile" },
+        summary:
+          "Hindi available sa WUP Agent ang impormasyong ito. Para sa mga academic policy at proseso para sa mga enrolled student, makipag-ugnayan sa Office of the Registrar o sa opisina ng unibersidad na may hawak nito.",
       }
     : {
-        summary: "Some academic policies and student-specific procedures are available only to verified enrolled students. Create an account, then request student verification through your Profile.",
-        link: { label: "Sign up", href: "/signup" },
+        summary:
+          "This information isn't available through WUP Agent. For academic policies and procedures for enrolled students, please contact the Office of the Registrar or the university office responsible for it.",
       }
 }

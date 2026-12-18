@@ -55,7 +55,7 @@ test('the signed-in Guides section still only shows Published guides', async () 
 })
 
 test('public guide pages use the anonymous client and require no sign-in', () => {
-  for (const file of ['app/guides/page.tsx', 'app/guides/[id]/page.tsx']) {
+  for (const file of ['app/(public)/guides/page.tsx', 'app/(public)/guides/[id]/page.tsx']) {
     const src = fs.readFileSync(path.join(root, file), 'utf8')
     assert.match(src, /createPublicClient\(\)/, file)
     assert.match(src, /publicOnly: true/, file)

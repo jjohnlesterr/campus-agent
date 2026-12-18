@@ -12,7 +12,7 @@ import { getDepartments, getPrograms } from "@/lib/departments"
 import { createClient } from "@/lib/supabase/server"
 import { getMyVerification } from "@/lib/verification"
 
-export const metadata: Metadata = { title: "Profile — WupAgent" }
+export const metadata: Metadata = { title: "Profile — WUP Agent" }
 
 export default async function ProfilePage() {
   const profile = await requireProfile()

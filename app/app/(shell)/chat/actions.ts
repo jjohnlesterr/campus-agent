@@ -8,7 +8,7 @@ import { answerQuestion } from "@/lib/ai/campus-agent"
 import type { AskResult } from "@/lib/ai/chat-types"
 import { HISTORY_LIMIT } from "@/lib/ai/follow-up"
 import { detectLanguage } from "@/lib/ai/language"
-import { isStudentTopic, verificationGuidance } from "@/lib/ai/restricted-guidance"
+import { isStudentTopic, restrictedTopicGuidance } from "@/lib/ai/restricted-guidance"
 import { requireProfile } from "@/lib/auth"
 import { toChatMessage } from "@/lib/chat"
 import { createClient } from "@/lib/supabase/server"
@@ -91,13 +91,13 @@ export async function askCampusAgent(conversationId: string | null, question: st
     ...(result.link && { link: result.link }),
   }
   // Enrolled-student topics are hidden from unverified accounts by RLS. With no answer from
-  // what they can see, they get verification guidance — the same reply whether or not
-  // restricted information exists. Verification is read fresh on every question.
+  // what they can see, they get a fixed fallback pointing to the university office — the same
+  // reply whether or not restricted information exists, and no sign-up/verification prompt.
+  // Verification is read fresh on every question.
   if (result.status === "not_found" && !result.handledLocally && !result.location && profile.role !== "admin" && isStudentTopic(result.query ?? q)) {
     if ((await getMyVerification(supabase, profile.id)).state !== "verified") {
-      const guidance = verificationGuidance(detectLanguage(q), true)
-      answer.summary = guidance.summary
-      answer.link = guidance.link
+      answer.summary = restrictedTopicGuidance(detectLanguage(q)).summary
+      delete answer.link
     }
   }
   const content = answer.summary === result.summary ? result.text : answerToMarkdown(answer)
