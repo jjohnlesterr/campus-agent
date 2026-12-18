@@ -28,7 +28,7 @@ export function SignupForm() {
             Open it to activate your account, then log in.
           </span>
         </p>
-        <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "h-10 w-full", pressMotion)}>
+        <Link href="/admin/login" className={cn(buttonVariants({ size: "lg" }), "h-10 w-full", pressMotion)}>
           Go to log in
         </Link>
       </div>

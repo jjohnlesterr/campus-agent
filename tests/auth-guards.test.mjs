@@ -38,16 +38,21 @@ async function outcome(fn) {
 const freshman = { id: 'u1', role: 'user', user_type: 'freshman', must_change_password: false }
 const admin = { id: 'a1', role: 'admin', user_type: null, must_change_password: false }
 
-test('signed-out visitors are sent to sign in from protected pages', async () => {
+test('signed-out visitors: admin pages go to the admin sign-in, the account area to the public site', async () => {
   const auth = authFor(null)
-  assert.deepEqual(await outcome(() => auth.requireProfile()), { redirect: '/login' })
-  assert.deepEqual(await outcome(() => auth.requireAdmin()), { redirect: '/login' })
+  assert.equal(auth.ADMIN_LOGIN_PATH, '/admin/login')
+  assert.deepEqual(await outcome(() => auth.requireAdmin()), { redirect: '/admin/login' })
+  assert.deepEqual(await outcome(() => auth.requireProfile()), { redirect: '/' })
 })
 
 test('a regular user (freshman or visitor) cannot open admin pages', async () => {
   for (const user of [freshman, { ...freshman, user_type: 'visitor' }]) {
-    assert.deepEqual(await outcome(() => authFor(user).requireAdmin()), { redirect: '/app' })
+    assert.deepEqual(await outcome(() => authFor(user).requireAdmin()), { redirect: '/admin/login?error=forbidden' })
   }
+})
+
+test('an invited admin sets a password before reaching /admin', async () => {
+  assert.deepEqual(await outcome(() => authFor({ ...admin, must_change_password: true }).requireAdmin()), { redirect: '/change-password' })
 })
 
 test('the existing admin account still reaches /admin', async () => {

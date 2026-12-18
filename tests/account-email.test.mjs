@@ -20,12 +20,12 @@ const input = { fullName: 'Juan Dela Cruz', resetUrl: 'https://campus.example/au
 
 test('password reset email has the link and no password', () => {
   const { subject, text, html } = email.buildPasswordResetEmail(input)
-  assert.equal(subject, 'Reset your WupAgent password')
+  assert.equal(subject, 'Reset your WUP Agent password')
   assert.ok(text.includes('Hello Juan Dela Cruz,'))
   assert.ok(text.includes(input.resetUrl))
   assert.ok(html.includes(`href="${input.resetUrl.replace(/&/g, '&amp;')}"`))
   assert.ok(!/temporary password/i.test(text), 'no password is ever included')
-  assert.ok(text.trimEnd().endsWith('WupAgent'))
+  assert.ok(text.trimEnd().endsWith('WUP Agent'))
 })
 
 test('the temporary-password account email no longer exists', () => {
@@ -39,10 +39,13 @@ test('white-label name and HTML escaping', () => {
   assert.ok(html.includes('&lt;script&gt;x&lt;/script&gt;'))
 })
 
-test('logo only from a public URL; otherwise a text wordmark', () => {
+test('mark only from a public URL; the text wordmark always carries the name', () => {
   const withLogo = email.buildPasswordResetEmail({ ...input, logoUrl: 'https://campus.example/assets/logo.png' }).html
-  assert.ok(withLogo.includes('<img src="https://campus.example/assets/logo.png"'))
+  assert.ok(withLogo.includes('<img src="https://campus.example/assets/logo.png" alt=""'), 'the mark is decorative')
+  assert.ok(withLogo.includes('WUP <span'), 'the wordmark follows the mark')
   const wordmark = email.buildPasswordResetEmail(input).html
   assert.ok(!wordmark.includes('<img'))
-  assert.ok(wordmark.includes('>WupAgent</span>'))
+  assert.ok(wordmark.includes('WUP <span'))
+  assert.ok(wordmark.includes('>Agent</span>'))
+  assert.ok(!/WupAgent|Wup Agent/.test(wordmark), 'WUP stays uppercase')
 })

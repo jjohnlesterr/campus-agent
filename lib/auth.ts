@@ -10,6 +10,11 @@ export type Profile = Tables<"profiles">
 
 export const CHANGE_PASSWORD_PATH = "/change-password"
 
+// The only sign-in page. It is for administrators: the public site needs no account and has no
+// link to it. (Served by app/(auth)/login through a rewrite in lib/supabase/proxy.ts, because
+// everything under app/admin renders inside the protected admin layout.)
+export const ADMIN_LOGIN_PATH = "/admin/login"
+
 // Where each role lands after signing in. The role always comes from
 // profiles.role in the database — never from the login form or the URL.
 export function homePathFor(role: Profile["role"]) {
@@ -51,18 +56,25 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 })
 
 /**
- * Signed-in user with a usable account. Sends signed-out visitors to /login
- * and accounts that haven't set their password yet (invited) to /change-password.
+ * Signed-in user with a usable account (the /app area). Signed-out visitors go back to the
+ * public site, which needs no account; accounts that haven't set their password yet
+ * (invited) go to /change-password.
  */
 export async function requireProfile() {
   const profile = await getCurrentProfile()
-  if (!profile) redirect("/login")
+  if (!profile) redirect("/")
   if (profile.must_change_password) redirect(CHANGE_PASSWORD_PATH)
   return profile
 }
 
+/**
+ * Administrator only. Signed-out visitors go to the admin sign-in page; a signed-in account
+ * without the admin role (from profiles.role, never from the client) is turned away there too.
+ */
 export async function requireAdmin() {
-  const profile = await requireProfile()
-  if (profile.role !== "admin") redirect("/app")
+  const profile = await getCurrentProfile()
+  if (!profile) redirect(ADMIN_LOGIN_PATH)
+  if (profile.must_change_password) redirect(CHANGE_PASSWORD_PATH)
+  if (profile.role !== "admin") redirect(`${ADMIN_LOGIN_PATH}?error=forbidden`)
   return profile
 }

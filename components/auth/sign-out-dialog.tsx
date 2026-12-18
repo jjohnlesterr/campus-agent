@@ -22,7 +22,7 @@ import {
  */
 export function SignOutDialog({
   trigger,
-  appName = "WupAgent",
+  appName = "WUP Agent",
   open: controlledOpen,
   onOpenChange,
 }: {

@@ -2,7 +2,7 @@
 // imports) so they can be tested. Invitations use Supabase Auth's own email instead, and no
 // email ever contains a password.
 
-// WupAgent palette (app/globals.css).
+// WUP Agent palette (app/globals.css).
 const INK = "#142019"
 const GREEN = "#03452b"
 const MUTED = "#667067"
@@ -10,14 +10,14 @@ const MUTED = "#667067"
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c)
 
-/** Logo image when a public URL exists; otherwise a text wordmark in the logo's colors. */
+/** Text wordmark in the logo's colors, preceded by the square mark when a public URL exists. */
 function brandHeader(assistantName: string, logoUrl?: string) {
-  if (logoUrl) {
-    return `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(assistantName)}" width="180" style="display:block;width:180px;max-width:100%;height:auto;border:0">`
-  }
   const [first, ...rest] = assistantName.split(" ")
   const tail = rest.length ? ` <span style="color:${GREEN}">${escapeHtml(rest.join(" "))}</span>` : ""
-  return `<span style="font-size:20px;font-weight:bold;letter-spacing:-0.01em;color:${INK}">${escapeHtml(first)}${tail}</span>`
+  const wordmark = `<span style="font-size:20px;font-weight:bold;letter-spacing:-0.01em;vertical-align:middle;color:${INK}">${escapeHtml(first)}${tail}</span>`
+  if (!logoUrl) return wordmark
+  // The mark is decorative: the wordmark beside it carries the name.
+  return `<img src="${escapeHtml(logoUrl)}" alt="" width="32" height="32" style="display:inline-block;width:32px;height:32px;border:0;vertical-align:middle;margin-right:10px">${wordmark}`
 }
 
 export type PasswordResetEmailInput = {
@@ -29,7 +29,7 @@ export type PasswordResetEmailInput = {
 }
 
 /** "Reset your password" email sent when an admin starts a password reset for a user. */
-export function buildPasswordResetEmail({ fullName, resetUrl, assistantName = "WupAgent", logoUrl }: PasswordResetEmailInput) {
+export function buildPasswordResetEmail({ fullName, resetUrl, assistantName = "WUP Agent", logoUrl }: PasswordResetEmailInput) {
   const subject = `Reset your ${assistantName} password`
   const intro = `A password reset was requested for your ${assistantName} account. Use the button below to choose a new password.`
   const note = "This link can be used once and expires soon. If you didn't expect this email, you can ignore it: your password stays the same."

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 
 // Landing point for Supabase email links (e.g. sign-up confirmation, password reset).
 // Supports both the PKCE `code` link and the `token_hash` email template.
-// On success the session cookie is set and /login forwards the user by role; a verified
+// On success the session cookie is set and /admin/login forwards an administrator to /admin; a verified
 // password-reset (recovery) link goes to /reset-password to choose a new password.
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
@@ -22,6 +22,6 @@ export async function GET(request: NextRequest) {
   }
 
   // An invitation link (token_hash email template) continues to "Set your password".
-  const next = !ok ? "/login?error=confirm" : type === "recovery" ? "/reset-password" : type === "invite" ? "/change-password" : "/login"
+  const next = !ok ? "/admin/login?error=confirm" : type === "recovery" ? "/reset-password" : type === "invite" ? "/change-password" : "/admin/login"
   return NextResponse.redirect(new URL(next, request.url))
 }

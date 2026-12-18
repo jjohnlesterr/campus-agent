@@ -1,25 +1,8 @@
-import Link from "next/link"
 import { redirect } from "next/navigation"
 
-import { SignupForm } from "@/components/auth/signup-form"
-import { getCurrentProfile, nextPathFor } from "@/lib/auth"
-import { getBranding } from "@/lib/branding"
-
-export default async function SignupPage() {
-  const [profile, { assistantName }] = await Promise.all([getCurrentProfile(), getBranding()])
-  if (profile) redirect(nextPathFor(profile))
-
-  return (
-    <>
-      <h1 className="text-2xl font-semibold tracking-tight">Create your account.</h1>
-      <p className="mt-1.5 mb-7 text-sm text-muted-foreground">Get started with {assistantName}.</p>
-      <SignupForm />
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link href="/login" className="rounded-sm font-medium text-primary underline-offset-4 transition-colors duration-150 outline-none hover:text-primary/80 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-          Log in
-        </Link>
-      </p>
-    </>
-  )
+// Public registration is closed: visitors use WUP Agent without an account (thesis panel
+// revision, Dec 2026). The sign-up form (components/auth/signup-form.tsx) and its action stay
+// in the codebase, and existing accounts are untouched; this route now leads to the assistant.
+export default function SignupPage() {
+  redirect("/")
 }

@@ -2,12 +2,12 @@ import { redirect } from "next/navigation"
 
 import { ChangePasswordForm } from "@/components/auth/change-password-form"
 import { SignOutButton } from "@/components/auth/sign-out-button"
-import { getCurrentProfile, homePathFor } from "@/lib/auth"
+import { ADMIN_LOGIN_PATH, getCurrentProfile, homePathFor } from "@/lib/auth"
 
 // First-login step: an invited account (or an older admin-created one) chooses its own password.
 export default async function ChangePasswordPage() {
   const profile = await getCurrentProfile()
-  if (!profile) redirect("/login")
+  if (!profile) redirect(ADMIN_LOGIN_PATH)
   if (!profile.must_change_password) redirect(homePathFor(profile.role))
 
   return (

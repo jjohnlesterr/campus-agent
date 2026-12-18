@@ -18,11 +18,14 @@ function load(relative, mocks) {
 }
 
 // Supabase Auth stand-in: one account, exact password only (like the real service).
-const ACCOUNT = { email: 'student@school.edu', password: 'Ab3dEf6hJk9m', id: 'u1', profile: { role: 'user', must_change_password: true } }
-function setup({ signInError = null } = {}) {
+const ACCOUNT = { email: 'student@school.edu', password: 'Ab3dEf6hJk9m', id: 'u1' }
+const INVITED_ADMIN = { role: 'admin', must_change_password: true, deactivated_at: null }
+function setup({ signInError = null, profile = INVITED_ADMIN } = {}) {
   const attempts = []
+  const signOuts = []
   const supabase = {
     auth: {
+      async signOut() { signOuts.push(true); return { error: null } },
       async signInWithPassword({ email, password }) {
         attempts.push({ email, password })
         if (signInError) return { data: { user: null }, error: signInError }
@@ -30,12 +33,12 @@ function setup({ signInError = null } = {}) {
         return ok ? { data: { user: { id: ACCOUNT.id } }, error: null } : { data: { user: null }, error: { code: 'invalid_credentials' } }
       },
     },
-    from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: ACCOUNT.profile }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile }) }) }) }),
   }
   class Redirect extends Error { constructor(to) { super(to); this.to = to } }
   const { login } = load('app/(auth)/actions.ts', {
     'next/navigation': { redirect: (to) => { throw new Redirect(to) } },
-    '@/lib/auth': { getCurrentProfile: async () => null, nextPathFor: (p) => (p.must_change_password ? '/change-password' : p.role === 'admin' ? '/admin' : '/app') },
+    '@/lib/auth': { ADMIN_LOGIN_PATH: '/admin/login', getCurrentProfile: async () => null, nextPathFor: (p) => (p.must_change_password ? '/change-password' : p.role === 'admin' ? '/admin' : '/app') },
     '@/lib/supabase/server': { createClient: async () => supabase },
     '@/lib/app-url': { appUrl: async () => new URL('http://localhost:3000') },
     '@/lib/forms': load('lib/forms.ts', {}),
@@ -47,8 +50,22 @@ function setup({ signInError = null } = {}) {
     form.set('password', password)
     try { return { result: await login(undefined, form) } } catch (e) { if (e instanceof Redirect) return { redirect: e.to }; throw e }
   }
-  return { submit, attempts }
+  return { submit, attempts, signOuts }
 }
+
+test('an administrator signs in and goes to /admin', async () => {
+  const { submit } = setup({ profile: { ...INVITED_ADMIN, must_change_password: false } })
+  assert.deepEqual(await submit('student@school.edu', 'Ab3dEf6hJk9m'), { redirect: '/admin' })
+})
+
+test('a valid account without the admin role is rejected and signed back out', async () => {
+  for (const profile of [{ role: 'user', must_change_password: false, deactivated_at: null }, null, { ...INVITED_ADMIN, deactivated_at: '2026-01-01' }]) {
+    const { submit, signOuts } = setup({ profile })
+    const { result } = await submit('student@school.edu', 'Ab3dEf6hJk9m')
+    assert.match(result.error, /doesn't have administrator access/)
+    assert.equal(signOuts.length, 1)
+  }
+})
 
 test('temporary password signs in and goes to Change Password', async () => {
   const { submit, attempts } = setup()

@@ -8,7 +8,7 @@ import { getRecentConversations } from "@/lib/chat"
 import { SIDEBAR_COOKIE } from "@/lib/sidebar"
 import { createClient } from "@/lib/supabase/server"
 
-// The signed-in user area. The account footer shows only the name and email: WupAgent
+// The signed-in user area. The account footer shows only the name and email: WUP Agent
 // is for every university user and visitor, so no program, year level or student ID.
 export default async function StudentShellLayout({ children }: { children: React.ReactNode }) {
   const profile = await requireProfile()

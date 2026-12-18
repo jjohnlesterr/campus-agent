@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { appUrl } from "@/lib/app-url"
-import { getCurrentProfile, nextPathFor } from "@/lib/auth"
+import { ADMIN_LOGIN_PATH, getCurrentProfile, nextPathFor } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/server"
 
 // Anyone can sign up with a name, email and password. Every new account gets the
@@ -18,7 +18,8 @@ export type SignupState = (NonNullable<AuthFormState> & { confirmEmail?: undefin
 
 // Supabase Auth couldn't be reached (network failure, DNS, paused project, 502–504). This is
 // an outage, not a problem with what the user typed, so say so instead of blaming the form.
-const AUTH_UNAVAILABLE = "WupAgent can't reach the account service right now. Please try again in a few minutes."
+const AUTH_UNAVAILABLE = "WUP Agent can't reach the account service right now. Please try again in a few minutes."
+const NOT_ADMIN = "This account doesn't have administrator access. Visitors can use WUP Agent without signing in."
 const signupSchema = z
   .object({
     full_name: z.string().trim().min(2, "Enter your full name.").max(120, "Use 120 characters or fewer."),
@@ -123,11 +124,18 @@ export async function login(_prev: AuthFormState, formData: FormData): Promise<A
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, must_change_password")
+    .select("role, must_change_password, deactivated_at")
     .eq("id", data.user.id)
-    .single()
+    .maybeSingle()
 
-  redirect(nextPathFor(profile ?? { role: "user", must_change_password: false }))
+  // The sign-in page is for administrators only. Any other account is signed straight back
+  // out: the role comes from profiles.role in the database, never from the form.
+  if (profile?.role !== "admin" || profile.deactivated_at) {
+    await supabase.auth.signOut()
+    return { error: NOT_ADMIN }
+  }
+
+  redirect(nextPathFor(profile))
 }
 
 const changePasswordSchema = z
@@ -144,7 +152,7 @@ const changePasswordSchema = z
  */
 export async function changePassword(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const profile = await getCurrentProfile()
-  if (!profile) redirect("/login")
+  if (!profile) redirect(ADMIN_LOGIN_PATH)
 
   const parsed = changePasswordSchema.safeParse(Object.fromEntries(formData))
   if (!parsed.success) {
@@ -168,8 +176,10 @@ export async function changePassword(_prev: AuthFormState, formData: FormData): 
   redirect(nextPathFor({ role: profile.role, must_change_password: false }))
 }
 
+/** Administrators return to the admin sign-in page; any other account to the public site. */
 export async function logout() {
+  const profile = await getCurrentProfile()
   const supabase = await createClient()
   await supabase.auth.signOut()
-  redirect("/login")
+  redirect(profile?.role === "admin" ? ADMIN_LOGIN_PATH : "/")
 }
