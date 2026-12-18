@@ -6,7 +6,7 @@ import { PRODUCT_NAME } from "@/lib/product"
 import { createClient } from "@/lib/supabase/server"
 
 export type Branding = {
-  /** The product name: always PRODUCT_NAME ("WupAgent"); not edited in Admin › Settings. */
+  /** The product name: always PRODUCT_NAME ("WUP Agent"); not edited in Admin › Settings. */
   assistantName: string
   universityName: string | null
   universityShortName: string | null
