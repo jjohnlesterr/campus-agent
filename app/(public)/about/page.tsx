@@ -1,6 +1,5 @@
 import { ArrowUpRight, BookOpenText, Compass, FileText, Globe, Megaphone, ScrollText, ShieldCheck, Users } from "lucide-react"
 import type { Metadata } from "next"
-import Link from "next/link"
 
 import { AboutGallery, type GallerySlide } from "@/components/about/about-gallery"
 import { DeveloperIdCard } from "@/components/about/developer-id-card"
@@ -84,25 +83,25 @@ export default function AboutPage() {
   return (
     <div className="flex flex-1 flex-col overflow-x-clip bg-[var(--canvas)]">
       <div className="flex-1">
-        {/* Intro */}
-        <section aria-labelledby="about-title" className="mx-auto max-w-7xl px-4 pt-14 pb-20 sm:px-6 sm:pt-20 lg:px-8 lg:pb-28">
-          <div className="mx-auto max-w-3xl text-center">
+        {/* Intro: the campus photos first, then what this page is about. */}
+        <section aria-labelledby="about-title" className="mx-auto max-w-7xl px-4 pt-6 pb-14 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+          <AboutGallery slides={GALLERY} />
+          <div className="mt-10 max-w-2xl sm:mt-12">
             <p className={eyebrow}>About {PUBLIC_NAME}</p>
-            <h1 id="about-title" className="mt-5 text-[2.6rem] leading-[1.03] font-bold tracking-[-0.045em] sm:text-6xl lg:text-7xl">
-              <span className="block text-foreground">Connecting you</span>
-              <span className="block text-[var(--brand-green)]">to Wesleyan.</span>
+            <h1 id="about-title" className="mt-3 text-3xl leading-[1.1] font-bold tracking-[-0.035em] sm:text-4xl lg:text-[2.75rem]">
+              <span className="text-foreground">Connecting you </span>
+              <span className="text-[var(--brand-green)]">to Wesleyan.</span>
             </h1>
-            <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
               Making university information more accessible, understandable, and easier to navigate through artificial
               intelligence.
             </p>
           </div>
-          <AboutGallery slides={GALLERY} className="mt-12 sm:mt-16" />
         </section>
 
         {/* Our purpose */}
         <section aria-labelledby="purpose-title" className="border-t">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20">
               <div>
                 <p className={eyebrow}>Our purpose</p>
@@ -138,7 +137,7 @@ export default function AboutPage() {
 
         {/* Our knowledge */}
         <section aria-labelledby="knowledge-title" className="border-t">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
             <div className="max-w-2xl">
               <p className={eyebrow}>Our knowledge</p>
               <h2 id="knowledge-title" className={`mt-4 ${sectionHeading}`}>
@@ -202,7 +201,7 @@ export default function AboutPage() {
 
         {/* Limitations */}
         <section aria-labelledby="limits-title" className="border-t">
-          <div className="mx-auto grid max-w-7xl gap-6 px-4 py-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20 lg:px-8 lg:py-24">
+          <div className="mx-auto grid max-w-7xl gap-6 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20 lg:px-8 lg:py-20">
             <h2 id="limits-title" className={sectionHeading}>
               Designed to guide, not replace.
             </h2>
@@ -214,9 +213,9 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* Meet the developer: the lanyard hangs from this section's top edge. */}
+        {/* Meet the developer, the last section: the lanyard hangs from its top edge. */}
         <section aria-labelledby="developer-title" className="border-t">
-          <div className="mx-auto grid max-w-7xl items-start gap-10 px-4 pb-20 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:pb-28">
+          <div className="mx-auto grid max-w-7xl items-start gap-10 px-4 pb-20 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:pb-24">
             <DeveloperIdCard
               name={DEVELOPER.name}
               role={DEVELOPER.cardRole}
@@ -238,22 +237,6 @@ export default function AboutPage() {
               <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{DEVELOPER.bio}</p>
               <SocialLinks links={DEVELOPER.socials} className="mt-8" />
             </div>
-          </div>
-        </section>
-
-        {/* Closing call to action */}
-        <section aria-labelledby="cta-title" className="border-t">
-          <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-24 text-center sm:px-6 lg:py-32">
-            <h2 id="cta-title" className="text-4xl leading-[1.05] font-bold tracking-[-0.04em] sm:text-5xl">
-              Your next question starts here.
-            </h2>
-            <p className="mt-4 text-lg text-muted-foreground">Explore Wesleyan with {PUBLIC_NAME}.</p>
-            <Link
-              href="/"
-              className="mt-9 inline-flex h-12 items-center justify-center rounded-full bg-primary px-7 text-sm font-medium text-primary-foreground transition-[background-color,transform] duration-150 ease-out outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
-            >
-              Ask {PUBLIC_NAME}
-            </Link>
           </div>
         </section>
       </div>

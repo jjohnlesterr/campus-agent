@@ -57,12 +57,15 @@ test('every public page shares one layout with the conversation provider and sid
   }
 })
 
-test('the About page keeps its content inside the shell and links back to the assistant', () => {
+test('the About page keeps its content inside the shell, opens on the photos and ends with the developer', () => {
   const about = read('app/(public)/about/page.tsx')
   assert.match(about, /<DeveloperIdCard/)
   assert.match(about, /<AboutGallery/)
   assert.match(about, /INFORMATION_SOURCES/)
   assert.doesNotMatch(about, /<main|LandingNav|LandingFooter|#ask/)
+  assert.ok(about.indexOf('<AboutGallery') < about.indexOf('id="about-title"'), 'the photos come before the heading')
+  assert.doesNotMatch(about, /Your next question starts here|cta-title/)
+  assert.ok(about.lastIndexOf('<section') === about.indexOf('aria-labelledby="developer-title"') - '<section '.length, 'Meet the developer is the last section')
 })
 
 // ---------- The sidebar ----------
